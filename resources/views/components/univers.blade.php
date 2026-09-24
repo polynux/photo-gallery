@@ -1,5 +1,5 @@
 @if ($univers->isNotEmpty())
-    <div class="univers-grid univers-grid--{{ $layout['mode'] }} mx-auto max-w-7xl p-2" data-univers-layout="{{ $layout['mode'] }}">
+    <div class="univers-grid univers-grid--{{ $layout['mode'] }} mx-auto w-full" data-univers-layout="{{ $layout['mode'] }}">
         @if ($layout['notice'])
             <p class="univers-grid__notice col-span-full mb-3 text-sm text-gray-500">{{ $layout['notice'] }}</p>
         @endif

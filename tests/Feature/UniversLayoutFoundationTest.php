@@ -145,7 +145,11 @@ test('the homepage renders responsive optimized image markup for Univers', funct
 
     $response->assertSuccessful()
         ->assertSee('type="image/webp"', false)
-        ->assertSee('300w', false);
+        ->assertSee('300w', false)
+        ->assertSee('id="universe"', false)
+        ->assertSee('class="univers-grid univers-grid--', false)
+        ->assertSee('mx-auto w-full', false)
+        ->assertDontSee('max-w-7xl', false);
 });
 
 test('private Univers sources require a valid signature', function () {
