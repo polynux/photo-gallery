@@ -10,7 +10,8 @@ metadata:
 
 ## Documentation
 
-Use `search-docs` for detailed Tailwind CSS v4 patterns and documentation.
+Use `search-docs` for detailed Tailwind CSS v4 patterns and documentation when it
+is available. Otherwise consult the installed package metadata and primary docs.
 
 ## Basic Usage
 

@@ -8,7 +8,7 @@ metadata:
 
 # Laravel Best Practices
 
-Best practices for Laravel, prioritized by impact. Each rule teaches what to do and why. For exact API syntax, verify with `search-docs`.
+Best practices for Laravel, prioritized by impact. Each rule teaches what to do and why. For exact API syntax, use `search-docs` when it is available; otherwise verify against the installed package metadata and trusted primary documentation.
 
 ## Consistency First
 
@@ -183,8 +183,11 @@ Check sibling files, related controllers, models, or tests for established patte
 
 ## How to Apply
 
-Always use a sub-agent to read rule files and explore this skill's content.
+When the harness provides a sub-agent and the task benefits from delegation, use one
+to read rule files and explore this skill's content. Do not block skill use when no
+sub-agent is available.
 
 1. Identify the file type and select relevant sections (e.g., migration → §16, controller → §1, §3, §5, §6, §10)
 2. Check sibling files for existing patterns — follow those first per Consistency First
-3. Verify API syntax with `search-docs` for the installed Laravel version
+3. Verify API syntax with `search-docs` for the installed Laravel version when that
+   tool is available; otherwise use checked-in package metadata and primary docs.
