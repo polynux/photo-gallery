@@ -1,4 +1,7 @@
-FROM dunglas/frankenphp:1.12.7-php8.5 AS base
+# PHP 8.5.12: first build carrying the 2026-10-21 PHP core RCE fixes
+# (CVE-2026-109618 / CVE-2026-109619). Pinned by digest: upstream only
+# rebuilds its current release line, so the old 1.12.7 tag stayed on 8.5.11.
+FROM dunglas/frankenphp:1.13.2-php8.5@sha256:8a7a935deb33959200628497b8201423c8b777d513a62ac1b69a91c624afdb3d AS base
 
 ENV SERVER_NAME=:80
 ENV CI=true
