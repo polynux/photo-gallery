@@ -65,6 +65,8 @@ class PublicController extends Controller
             'password' => ['required', 'string', 'max:255'],
         ], [
             'access_code.required' => 'Saisissez le code reçu avec vos photos.',
+            'access_code.string' => 'Code ou mot de passe incorrect. Vérifiez les deux, puis réessayez.',
+            'access_code.max' => 'Code ou mot de passe incorrect. Vérifiez les deux, puis réessayez.',
             'password.required' => 'Saisissez le mot de passe reçu avec vos photos.',
         ]);
 

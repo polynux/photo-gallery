@@ -9,7 +9,7 @@
     <div class="field">
         <label for="access-code">Code d’accès</label>
         <div class="code-input">
-            <input type="text" id="access-code" name="access_code" value="{{ old('access_code') }}" maxlength="24"
+            <input type="text" id="access-code" name="access_code" value="{{ is_string(old('access_code')) ? old('access_code') : '' }}" maxlength="24"
                 autocomplete="username" autocapitalize="characters" spellcheck="false" required
                 aria-invalid="{{ ! isset($retryAfter) && ($errors->has('access_code') || session('refused')) ? 'true' : 'false' }}"
                 aria-describedby="access-code-error access-notice">

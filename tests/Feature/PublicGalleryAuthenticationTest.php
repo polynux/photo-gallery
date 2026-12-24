@@ -189,6 +189,38 @@ test('gallery selection refuses an access code sent as an array', function () {
         ->post(route('public.authenticate-select'), ['access_code' => ['ACCESS12'], 'password' => 'wrong-password'])
         ->assertRedirect(route('public.select'))
         ->assertSessionHasErrors('access_code');
+
+    $this->get(route('public.select'))->assertOk();
+});
+
+test('a rate limited access form survives an access code sent as an array', function () {
+    config()->set('gallery.login_rate_limit_per_ip', 1);
+    $attempt = ['access_code' => ['ACCESS12'], 'password' => 'wrong-password'];
+
+    $this->post(route('public.authenticate-select'), $attempt)->assertRedirect();
+
+    $this->post(route('public.authenticate-select'), $attempt)
+        ->assertTooManyRequests()
+        ->assertViewIs('public.gallery-select');
+});
+
+test('look-alike spellings of an access code share its rate limit', function () {
+    config()->set('gallery.login_rate_limit', 1);
+    $gallery = PhotoGallery::factory()->create(['access_code' => 'ACCESS12']);
+
+    $this->post(route('public.authenticate-select'), ['access_code' => 'ACCESS12', 'password' => 'wrong-password'])
+        ->assertRedirect();
+
+    $this->post(route('public.authenticate-select'), ['access_code' => 'acceſſ12', 'password' => 'wrong-password'])
+        ->assertTooManyRequests();
+
+    expect($gallery->access_code)->toBe('ACCESS12');
+});
+
+test('a malformed access code is refused in french', function () {
+    $this->from(route('public.select'))
+        ->post(route('public.authenticate-select'), ['access_code' => str_repeat('A', 25), 'password' => 'wrong-password'])
+        ->assertSessionHasErrors(['access_code' => 'Code ou mot de passe incorrect. Vérifiez les deux, puis réessayez.']);
 });
 
 test('gallery selection refuses an overlong access code', function () {

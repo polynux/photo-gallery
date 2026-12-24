@@ -35,7 +35,7 @@ class AppServiceProvider extends ServiceProvider
 
             return [
                 Limit::perMinute(config('gallery.login_rate_limit'))
-                    ->by(Str::lower($accessCode) . '|' . $request->ip())
+                    ->by(Str::upper($accessCode) . '|' . $request->ip())
                     ->response($tooManyAttempts),
                 Limit::perMinute(config('gallery.login_rate_limit_per_ip'))
                     ->by($request->ip())
