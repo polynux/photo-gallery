@@ -27,11 +27,15 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        RateLimiter::for('gallery-auth', function (Request $request): Limit {
+        RateLimiter::for('gallery-auth', function (Request $request): array {
             $accessCode = (string) ($request->route('access_code') ?? $request->input('access_code', ''));
 
-            return Limit::perMinute(config('gallery.login_rate_limit'))
-                ->by(Str::lower($accessCode) . '|' . $request->ip());
+            return [
+                Limit::perMinute(config('gallery.login_rate_limit'))
+                    ->by(Str::lower($accessCode) . '|' . $request->ip()),
+                Limit::perMinute(config('gallery.login_rate_limit_per_ip'))
+                    ->by($request->ip()),
+            ];
         });
     }
 }

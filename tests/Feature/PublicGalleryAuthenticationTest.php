@@ -88,6 +88,44 @@ test('gallery authentication is throttled after repeated failed attempts', funct
     ])->assertTooManyRequests();
 });
 
+test('attempts on different access codes share one limit per ip address', function () {
+    config()->set('gallery.login_rate_limit_per_ip', 3);
+    $gallery = PhotoGallery::factory()->create([
+        'access_code' => 'IPLIMIT1',
+        'password' => 'secret-password',
+    ]);
+
+    foreach (['GUESS001', 'GUESS002'] as $accessCode) {
+        $this->post(route('public.authenticate-select'), [
+            'access_code' => $accessCode,
+            'password' => 'wrong-password',
+        ])->assertRedirect();
+    }
+
+    $this->post(route('public.authenticate', $gallery->access_code), [
+        'password' => 'wrong-password',
+    ])->assertRedirect();
+
+    $this->post(route('public.authenticate-select'), [
+        'access_code' => 'GUESS003',
+        'password' => 'wrong-password',
+    ])->assertTooManyRequests();
+
+    $this->post(route('public.authenticate', $gallery->access_code), [
+        'password' => 'secret-password',
+    ])->assertTooManyRequests()
+        ->assertSessionMissing('authenticated_gallery_' . $gallery->id);
+
+    $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.7'])
+        ->post(route('public.authenticate', $gallery->access_code), [
+            'password' => 'secret-password',
+        ])->assertRedirect(route('public.gallery', $gallery->access_code));
+});
+
+test('the limit per ip address leaves room for several galleries by default', function () {
+    expect(config('gallery.login_rate_limit_per_ip'))->toBeGreaterThan(config('gallery.login_rate_limit'));
+});
+
 test('authenticated customers can access their gallery page', function () {
     $gallery = PhotoGallery::factory()->create([
         'access_code' => 'ACCESS78',
