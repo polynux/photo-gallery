@@ -100,45 +100,7 @@ body {
 .delay-400 { animation-delay: 0.4s; }
 .delay-500 { animation-delay: 0.5s; }
 
-/* Masonry Grid */
-.masonry-grid {
-    column-count: 1;
-    column-gap: 1.5rem;
-}
-
-@media (min-width: 640px) {
-    .masonry-grid {
-        column-count: 2;
-    }
-}
-
-@media (min-width: 1024px) {
-    .masonry-grid {
-        column-count: 3;
-    }
-}
-
-@media (min-width: 1280px) {
-    .masonry-grid {
-        column-count: 4;
-    }
-}
-
-.masonry-item {
-    break-inside: avoid;
-    margin-bottom: 1.5rem;
-}
-
 /* Hover Effects */
-.hover-lift {
-    transition: transform 0.3s ease, box-shadow 0.3s ease;
-}
-
-.hover-lift:hover {
-    transform: translateY(-4px);
-    box-shadow: 0 12px 24px rgba(0, 0, 0, 0.15);
-}
-
 .hover-scale {
     transition: transform 0.3s ease;
 }

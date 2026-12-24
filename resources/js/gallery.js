@@ -1,6 +1,7 @@
-const slideshowState = readSlideshowState();
+const byId = (id) => document.getElementById(id);
+const all = (selector, root = document) => Array.from(root.querySelectorAll(selector));
 
-function readSlideshowState() {
+function readGalleryState() {
     const script = document.querySelector('script[data-gallery-state]');
 
     if (! script) {
@@ -15,471 +16,517 @@ function readSlideshowState() {
 }
 
 export function initGalleryPage() {
-    initMasonryColumns();
+    const state = readGalleryState();
 
-    if (slideshowState) {
-        initLazyLoading(slideshowState);
-        initSlideshow(slideshowState);
-    }
+    initSectionTabs();
 
-    initPhotoSelection();
-}
-
-const MASONRY_BREAKPOINTS = [
-    [1920, 5],
-    [1440, 4],
-    [1024, 3],
-    [640, 2],
-    [0, 1],
-];
-
-function columnsForWidth(width) {
-    return MASONRY_BREAKPOINTS.find(([min]) => width >= min)[1];
-}
-
-function initMasonryColumns() {
-    const grids = document.querySelectorAll('.masonry-grid');
-
-    if (grids.length === 0) {
+    if (! state) {
         return;
     }
 
-    let lastColumnCount = 0;
+    const photos = state.sections.flatMap((section) => section.photos.map((photo) => ({
+        ...photo,
+        sectionId: section.id,
+        sectionName: state.sections.length > 1 ? section.name : '',
+    })));
 
-    const distribute = () => {
-        const columnCount = columnsForWidth(window.innerWidth);
+    if (photos.length === 0) {
+        return;
+    }
 
-        if (columnCount === lastColumnCount) {
+    initLazyLoading(state.lazyRootMargin);
+    initUnknownRatios(photos);
+
+    const selection = createSelection(photos);
+    const viewer = initViewer(photos, selection);
+
+    initGrid(photos, selection, viewer);
+    initSelectionBar(photos, selection);
+    initReview(photos, selection, viewer);
+    initSelectionDownload(selection);
+
+    selection.notify();
+}
+
+function initSectionTabs() {
+    const links = all('.section-tabs a');
+
+    if (links.length === 0) {
+        return;
+    }
+
+    const list = document.querySelector('.section-tabs ul');
+    const sections = links.map((link) => document.querySelector(link.hash));
+    let current = null;
+
+    const update = () => {
+        const atBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
+        const reached = sections.findLastIndex((section) => section.getBoundingClientRect().top < 160);
+        const next = links[atBottom ? links.length - 1 : Math.max(reached, 0)];
+
+        if (next === current) {
             return;
         }
 
-        lastColumnCount = columnCount;
-
-        grids.forEach((grid) => {
-            if (grid.getBoundingClientRect().width === 0) {
-                // Layout not settled yet (hidden grid, mid-parse): retry once painted.
-                pendingGrids.add(grid);
-                scheduleFlush();
-
-                return;
-            }
-
-            distributeForGrid(grid, columnCount);
-        });
+        current?.removeAttribute('aria-current');
+        next.setAttribute('aria-current', 'true');
+        list.scrollTo({ left: next.offsetLeft - (list.clientWidth - next.offsetWidth) / 2 });
+        current = next;
     };
 
-    const pendingGrids = new Set();
+    window.addEventListener('scroll', update, { passive: true });
+    update();
+}
 
-    const scheduleFlush = () => {
-        requestAnimationFrame(() => {
-            requestAnimationFrame(() => {
-                pendingGrids.forEach((grid) => {
-                    if (grid.getBoundingClientRect().width > 0) {
-                        distributeForGrid(grid, columnsForWidth(window.innerWidth));
-                    } else {
-                        pendingGrids.add(grid);
-                        scheduleFlush();
-                    }
-                });
-                pendingGrids.clear();
-            });
+function initLazyLoading(lazyRootMargin) {
+    const isLoaded = (img) => img.complete && img.naturalWidth > 0;
+    const setSpinner = (img, visible) => img.parentElement.querySelector('.js-lazy-spinner').classList.toggle('is-visible', visible);
+
+    const observer = new IntersectionObserver((entries) => {
+        entries.filter((entry) => entry.isIntersecting).forEach(({ target: img }) => {
+            observer.unobserve(img);
+            img.src = img.dataset.src;
+            delete img.dataset.src;
+            setSpinner(img, ! isLoaded(img));
         });
-    };
+    }, { rootMargin: `${lazyRootMargin ?? 800}px` });
 
-    const distributeForGrid = (grid, columnCount) => {
-        const items = Array.from(grid.querySelectorAll('.masonry-item'))
-            .sort((a, b) => Number(a.dataset.photoIndex) - Number(b.dataset.photoIndex));
-
-        grid.querySelectorAll('.masonry-column').forEach((column) => column.remove());
-
-        const columns = Array.from({ length: columnCount }, () => {
-            const column = document.createElement('div');
-            column.className = 'masonry-column';
-            grid.appendChild(column);
-
-            return column;
-        });
-
-        shortestColumnAssignment(items, columns, grid);
-    };
-
-    distribute();
-    window.addEventListener('resize', distribute);
+    all('img.js-lazy-img[data-src]').forEach((img) => {
+        img.addEventListener('load', () => setSpinner(img, false));
+        img.addEventListener('error', () => setSpinner(img, false));
+        observer.observe(img);
+    });
 }
 
 /**
- * Assign each item, in photo order, to the currently shortest column.
- *
- * Item heights are precomputed from the stored photo dimensions (emitted as
- * width/height attributes on the img): rendered height is column width x h/w.
- * Because every item's top equals the minimum column height at placement time
- * and column heights only grow, tops are monotonically non-decreasing in photo
- * order — the visual top-to-bottom scan follows the photos' position order.
- *
- * Column width is derived from the grid's own resolved width (not from the
- * freshly-created column elements): right after appending, the columns may not
- * have gone through flex layout yet, and measuring them directly can return
- * stale/zero widths — producing a broken assignment that only fixes itself on
- * the next resize.
+ * Photos without stored dimensions are laid out at 3:2: use their real ratio once the thumbnail is there.
  */
-function shortestColumnAssignment(items, columns, grid) {
-    const gridWidth = grid.getBoundingClientRect().width;
-    const gap = 24;
-    const columnWidth = (gridWidth - gap * (columns.length - 1)) / columns.length;
-    const heights = columns.map(() => 0);
-
-    items.forEach((item) => {
-        const target = heights.indexOf(Math.min(...heights));
-        columns[target].appendChild(item);
-
-        const img = item.querySelector('img');
-
-        if (img && img.getAttribute('width') && img.getAttribute('height')) {
-            heights[target] += columnWidth * Number(img.getAttribute('height')) / Number(img.getAttribute('width'));
-        } else {
-            heights[target] += columnWidth;
-        }
-
-        heights[target] += gap;
-    });
-}
-
-function initLazyLoading(state) {
-    const lazyImages = Array.from(document.querySelectorAll('img.js-lazy-img[data-src]'));
-
-    if (lazyImages.length === 0 || ! ('IntersectionObserver' in window)) {
-        return;
-    }
-
-    const rootMargin = `${state.lazyRootMargin ?? 800}px`;
-
-    const observer = new IntersectionObserver((entries) => {
-        entries.forEach((entry) => {
-            if (! entry.isIntersecting) {
-                return;
-            }
-
-            loadImage(entry.target);
-            observer.unobserve(entry.target);
-        });
-    }, { rootMargin });
-
-    lazyImages.forEach((img) => {
-        img.addEventListener('load', () => hideSpinner(img));
-        img.addEventListener('error', () => hideSpinner(img));
-        observer.observe(img);
-    });
-
-    function loadImage(img) {
-        img.src = img.dataset.src;
-        delete img.dataset.src;
-        showSpinner(img);
-
-        if (isLoaded(img)) {
-            hideSpinner(img);
-        }
-    }
-
-    function isLoaded(img) {
-        return img.complete && img.naturalWidth > 0;
-    }
-
-    function showSpinner(img) {
-        if (isLoaded(img)) {
-            return;
-        }
-
-        img.parentElement.querySelector('.js-lazy-spinner')?.classList.add('opacity-100');
-    }
-
-    function hideSpinner(img) {
-        img.parentElement.querySelector('.js-lazy-spinner')?.classList.remove('opacity-100');
-    }
-}
-
-function initSlideshow(state) {
-    const sections = state.sections ?? [];
-    const allPhotos = [];
-
-    sections.forEach(section => {
-        section.photos.forEach(photo => {
-            allPhotos.push(photo);
-        });
-    });
-
-    let currentIndex = 0;
-    let isAnimating = false;
-    let pendingReveal = null;
-    let slideFailed = false;
-    const modal = document.getElementById('slideshow-modal');
-    const currentSlide = document.getElementById('current-slide');
-    const slideCounter = document.getElementById('slide-counter');
-    const slideAlt = document.getElementById('slide-alt');
-    const slideSpinner = document.getElementById('slide-spinner');
-    const totalPhotos = allPhotos.length;
-
-    if (! modal || totalPhotos === 0) {
-        return;
-    }
-
-    function openSlideshow(sectionId, localIndex) {
-        let offset = 0;
-        for (const section of sections) {
-            if (section.id === sectionId) {
-                currentIndex = offset + localIndex;
-                break;
-            }
-            offset += section.photos.length;
-        }
-
-        updateSlide();
-        currentSlide.classList.remove('sliding-out-left', 'sliding-out-right', 'sliding-in-left', 'sliding-in-right');
-        currentSlide.classList.add('current');
-        modal.classList.add('active');
-    }
-
-    function closeSlideshow() {
-        modal.classList.remove('active');
-    }
-
-    function navigateTo(nextIndex, outClass, inClass) {
-        if (totalPhotos <= 1 || isAnimating) return;
-        isAnimating = true;
-
-        currentSlide.classList.remove('current');
-        currentSlide.classList.add(outClass);
-
-        setTimeout(() => {
-            currentIndex = nextIndex;
-            updateSlide();
-
-            const finish = () => {
-                currentSlide.classList.remove(outClass, 'slide-loading');
-                currentSlide.classList.add(inClass);
-
-                setTimeout(() => {
-                    currentSlide.classList.remove(inClass);
-                    currentSlide.classList.add('current');
-                    isAnimating = false;
-                }, 400);
-            };
-
-            if (pendingReveal) {
-                pendingReveal.ready.then(finish);
-            } else {
-                finish();
-            }
-        }, 400);
-    }
-
-    function nextSlide() {
-        navigateTo((currentIndex + 1) % totalPhotos, 'sliding-out-left', 'sliding-in-right');
-    }
-
-    function prevSlide() {
-        navigateTo((currentIndex - 1 + totalPhotos) % totalPhotos, 'sliding-out-right', 'sliding-in-left');
-    }
-
-    function showSpinner() {
-        slideSpinner.classList.add('active');
-    }
-
-    function hideSpinner() {
-        slideSpinner.classList.remove('active');
-    }
-
-    function preload(src) {
-        return new Promise((resolve, reject) => {
-            const img = new Image();
-            img.onload = () => resolve(src);
-            img.onerror = () => reject(new Error(`Failed to load slide: ${src}`));
-            img.src = src;
-        });
-    }
-
-    function updateSlide() {
-        const photo = allPhotos[currentIndex];
-        const src = photo.src;
-
-        slideCounter.textContent = `${currentIndex + 1} / ${totalPhotos}`;
-        slideAlt.textContent = photo.alt;
-
-        if (pendingReveal) {
-            pendingReveal.abort();
-        }
-
-        if (slideFailed || currentSlide.src !== src) {
-            slideFailed = false;
-            showSpinner();
-            currentSlide.classList.add('slide-loading');
-            pendingReveal = revealWhenLoaded(src);
-        } else {
-            pendingReveal = null;
-        }
-    }
-
-    function revealWhenLoaded(src) {
-        let aborted = false;
-        let readyResolve;
-        const ready = new Promise((resolve) => {
-            readyResolve = resolve;
-        });
-
-        preload(src).then(() => {
-            if (aborted || allPhotos[currentIndex].src !== src) {
-                return;
-            }
-
-            currentSlide.src = src;
-            currentSlide.alt = allPhotos[currentIndex].alt;
-            currentSlide.classList.remove('slide-loading');
-            hideSpinner();
-        }).catch(() => {
-            if (aborted) {
-                return;
-            }
-
-            slideFailed = true;
-            currentSlide.classList.remove('slide-loading');
-            hideSpinner();
-        }).finally(() => {
-            readyResolve();
-        });
-
-        return {
-            ready,
-            abort() {
-                aborted = true;
-                readyResolve();
-            },
+function initUnknownRatios(photos) {
+    all('.photo img:not([width])').forEach((img) => {
+        const tile = img.closest('.photo');
+        const photo = photos.find(({ id }) => id === Number(tile.dataset.photoId));
+        const correct = () => {
+            photo.ratio = img.naturalWidth / img.naturalHeight;
+            tile.style.setProperty('--ratio', photo.ratio);
         };
-    }
 
-    document.getElementById('slideshow-btn').addEventListener('click', () => {
-        if (totalPhotos > 0) {
-            openSlideshow(sections[0].id, 0);
+        if (img.complete && img.naturalWidth > 0) {
+            correct();
+        } else {
+            img.addEventListener('load', correct, { once: true });
         }
-    });
-    document.getElementById('close-slideshow').addEventListener('click', closeSlideshow);
-    document.getElementById('next-btn').addEventListener('click', nextSlide);
-    document.getElementById('prev-btn').addEventListener('click', prevSlide);
-
-    modal.addEventListener('click', (e) => {
-        if (e.target.closest('#slideshow-container') || e.target.closest('button')) {
-            return;
-        }
-
-        closeSlideshow();
-    });
-
-    document.querySelectorAll('.js-slideshow-item').forEach(item => {
-        item.addEventListener('click', () => {
-            openSlideshow(Number(item.dataset.sectionId), Number(item.dataset.photoIndex));
-        });
-    });
-
-    document.addEventListener('keydown', (e) => {
-        if (! modal.classList.contains('active')) return;
-
-        if (e.key === 'Escape') closeSlideshow();
-        if (e.key === 'ArrowRight') nextSlide();
-        if (e.key === 'ArrowLeft') prevSlide();
     });
 }
 
-function initPhotoSelection() {
-    const selectionBar = document.getElementById('selection-bar');
+/**
+ * Ids of the selected photos. Every part of the page redraws itself through onChange().
+ */
+function createSelection(photos) {
+    const ids = new Set();
+    const listeners = [];
+    const notify = () => listeners.forEach((listener) => listener());
 
-    if (! selectionBar) {
-        return;
-    }
+    return {
+        notify,
+        onChange: (listener) => listeners.push(listener),
+        has: (id) => ids.has(id),
+        count: () => ids.size,
+        photos: () => photos.filter((photo) => ids.has(photo.id)),
+        set(changedIds, selected) {
+            changedIds.forEach((id) => (selected ? ids.add(id) : ids.delete(id)));
+            notify();
+        },
+        toggle(id) {
+            this.set([id], ! ids.has(id));
+        },
+    };
+}
 
-    const selectionCounter = document.getElementById('selection-counter');
-    const selectAllBtn = document.getElementById('select-all-btn');
-    const deselectAllBtn = document.getElementById('deselect-all-btn');
-    const selectionForm = document.getElementById('selection-download-form');
-    const selectionIdsContainer = document.getElementById('selection-ids-container');
-    const selectionDownloadBtn = document.getElementById('selection-download-btn');
-    const selectionDownloadLabel = document.getElementById('selection-download-label');
-    const photoCheckboxes = Array.from(document.querySelectorAll('.js-photo-checkbox'));
-    const photoItemsById = {};
-    document.querySelectorAll('.masonry-item[data-photo-id]').forEach(item => {
-        photoItemsById[Number(item.dataset.photoId)] = item;
+function initGrid(photos, selection, viewer) {
+    const tiles = all('.photo').map((tile) => ({
+        id: Number(tile.dataset.photoId),
+        element: tile,
+        check: tile.querySelector('[data-select-photo]'),
+    }));
+    const sectionButtons = all('[data-select-section]').map((button) => ({
+        element: button,
+        label: button.querySelector('[data-label]'),
+        ids: photos.filter((photo) => photo.sectionId === Number(button.dataset.selectSection)).map((photo) => photo.id),
+    }));
+    const isWhole = (ids) => ids.every((id) => selection.has(id));
+
+    tiles.forEach(({ id, element, check }) => {
+        element.querySelector('[data-open-photo]').addEventListener('click', () => viewer.open(id));
+        check.addEventListener('click', () => selection.toggle(id));
     });
 
-    const selection = new Set();
+    sectionButtons.forEach(({ element, ids }) => {
+        element.addEventListener('click', () => selection.set(ids, ! isWhole(ids)));
+    });
 
-    function updateSelectionUi() {
-        const count = selection.size;
+    byId('slideshow-btn').addEventListener('click', () => viewer.open(photos[0].id));
 
-        selectionBar.classList.toggle('hidden', count === 0);
+    selection.onChange(() => {
+        tiles.forEach(({ id, element, check }) => {
+            element.classList.toggle('is-selected', selection.has(id));
+            check.setAttribute('aria-pressed', String(selection.has(id)));
+        });
+        sectionButtons.forEach(({ label, ids }) => {
+            label.textContent = isWhole(ids) ? 'Désélectionner' : 'Sélectionner';
+        });
+    });
+}
 
-        if (count === 0) {
-            selectionCounter.textContent = '0 photo sélectionnée';
-        } else if (count === 1) {
-            selectionCounter.textContent = '1 photo sélectionnée';
-        } else {
-            selectionCounter.textContent = `${count} photos sélectionnées`;
+function initSelectionBar(photos, selection) {
+    const ids = photos.map((photo) => photo.id);
+
+    byId('select-all-btn').addEventListener('click', () => selection.set(ids, true));
+    byId('deselect-all-btn').addEventListener('click', () => selection.set(ids, false));
+
+    selection.onChange(() => {
+        const count = selection.count();
+        const plural = count > 1 ? 's' : '';
+
+        document.body.classList.toggle('has-selection', count > 0);
+        byId('selection-bar').inert = count === 0;
+        all('[data-selection-count]').forEach((element) => {
+            element.textContent = `${count} photo${plural}`;
+        });
+        all('[data-selection-word]').forEach((element) => {
+            element.textContent = ` sélectionnée${plural}`;
+        });
+    });
+}
+
+function initViewer(photos, selection) {
+    const dialog = byId('viewer');
+    const image = byId('viewer-image');
+    const stage = byId('viewer-stage');
+    const strip = byId('viewer-strip');
+    const selectButton = byId('viewer-select');
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let shown = photos; // The whole gallery, or only the selection when opened from the review.
+    let index = 0;
+
+    function drawSelection() {
+        const selected = selection.has(shown[index].id);
+
+        selectButton.setAttribute('aria-pressed', String(selected));
+        byId('viewer-select-label').textContent = selected ? 'Sélectionnée' : 'Sélectionner';
+
+        Array.from(strip.children).forEach((thumbnail, position) => {
+            const photo = shown[position];
+
+            thumbnail.classList.toggle('is-selected', selection.has(photo.id));
+            thumbnail.setAttribute('aria-label', `Photo ${position + 1} : ${photo.alt}${selection.has(photo.id) ? ', sélectionnée' : ''}`);
+        });
+    }
+
+    function buildStrip() {
+        strip.replaceChildren(...shown.map((photo, position) => {
+            const thumbnail = document.createElement('button');
+            const img = new Image();
+
+            thumbnail.type = 'button';
+            thumbnail.style.setProperty('--ratio', photo.ratio);
+            thumbnail.classList.toggle('starts-section', position > 0 && photo.sectionId !== shown[position - 1].sectionId);
+            thumbnail.addEventListener('click', () => show(position));
+            img.loading = 'lazy';
+            img.alt = '';
+            img.src = photo.thumbnail;
+            thumbnail.append(img);
+
+            return thumbnail;
+        }));
+    }
+
+    /** Only the current thumbnail can be reached with Tab: the arrow keys do the rest. */
+    function drawStripPosition(smooth) {
+        const hadFocus = strip.contains(document.activeElement);
+        const active = strip.children[index];
+
+        Array.from(strip.children).forEach((thumbnail) => {
+            thumbnail.tabIndex = -1;
+            thumbnail.removeAttribute('aria-current');
+        });
+        active.tabIndex = 0;
+        active.setAttribute('aria-current', 'true');
+
+        if (hadFocus) {
+            active.focus({ preventScroll: true });
         }
 
-        selectionDownloadBtn.disabled = count === 0;
-        selectionDownloadLabel.textContent = count > 0
-            ? `Télécharger la sélection (${count})`
-            : 'Télécharger la sélection';
+        strip.scrollTo({
+            left: active.offsetLeft - (strip.clientWidth - active.offsetWidth) / 2,
+            behavior: smooth && ! reducedMotion ? 'smooth' : 'instant',
+        });
+    }
 
-        photoCheckboxes.forEach(checkbox => {
-            const checked = selection.has(Number(checkbox.value));
-            checkbox.checked = checked;
-            const item = photoItemsById[Number(checkbox.value)];
-            if (item) {
-                item.classList.toggle('selected', checked);
+    function loadImage(photo, direction) {
+        const loader = new Image();
+
+        dialog.classList.add('is-loading');
+        loader.onload = loader.onerror = () => {
+            if (shown[index] !== photo) {
+                return;
             }
-            checkbox.classList.toggle('checked', checked);
+
+            image.src = photo.src;
+            image.alt = photo.alt;
+            dialog.classList.remove('is-loading');
+
+            if (direction !== 0 && ! reducedMotion) {
+                image.animate(
+                    [{ opacity: 0, transform: `translateX(${direction * 24}px)` }, { opacity: 1, transform: 'none' }],
+                    { duration: 220, easing: 'cubic-bezier(.2, .7, .2, 1)' },
+                );
+            }
+        };
+        loader.src = photo.src;
+    }
+
+    function show(position, direction = 0, smooth = true) {
+        index = (position + shown.length) % shown.length;
+
+        const photo = shown[index];
+        const place = [photo.sectionName, shown === photos ? '' : 'dans votre sélection'].filter(Boolean).join(', ');
+
+        loadImage(photo, direction);
+        byId('viewer-index').textContent = index + 1;
+        byId('viewer-total').textContent = shown.length;
+        byId('viewer-section').textContent = place;
+        byId('viewer-caption').textContent = photo.alt;
+        byId('viewer-download').href = photo.original;
+        drawSelection();
+        drawStripPosition(smooth);
+
+        [1, -1].forEach((step) => {
+            new Image().src = shown[(index + step + shown.length) % shown.length].src;
         });
     }
 
-    function togglePhoto(photoId, checked) {
-        if (checked) {
-            selection.add(photoId);
-        } else {
-            selection.delete(photoId);
-        }
-        updateSelectionUi();
+    const next = () => show(index + 1, 1);
+    const previous = () => show(index - 1, -1);
+
+    function initSwipe() {
+        let start = null;
+
+        stage.addEventListener('touchstart', (event) => {
+            // Two fingers, or a photo already zoomed in: the visitor is looking closer, not turning the page.
+            start = event.touches.length === 1 && (window.visualViewport?.scale ?? 1) <= 1 ? event.touches[0] : null;
+        }, { passive: true });
+
+        stage.addEventListener('touchend', (event) => {
+            if (! start) {
+                return;
+            }
+
+            const deltaX = event.changedTouches[0].clientX - start.clientX;
+            const deltaY = event.changedTouches[0].clientY - start.clientY;
+            start = null;
+
+            if (Math.abs(deltaX) > 48 && Math.abs(deltaX) > Math.abs(deltaY)) {
+                (deltaX < 0 ? next : previous)();
+            }
+        });
     }
 
-    photoCheckboxes.forEach(checkbox => {
-        checkbox.addEventListener('change', () => {
-            togglePhoto(Number(checkbox.value), checkbox.checked);
-        });
+    byId('viewer-next').addEventListener('click', next);
+    byId('viewer-prev').addEventListener('click', previous);
+    byId('viewer-close').addEventListener('click', () => dialog.close());
+    selectButton.addEventListener('click', () => selection.toggle(shown[index].id));
+    stage.addEventListener('click', (event) => {
+        if (event.target === stage) {
+            dialog.close();
+        }
     });
+    initSwipe();
 
-    selectAllBtn.addEventListener('click', () => {
-        photoCheckboxes.forEach(checkbox => selection.add(Number(checkbox.value)));
-        updateSelectionUi();
-    });
+    // The mouse wheel scrolls the strip sideways.
+    strip.addEventListener('wheel', (event) => {
+        if (Math.abs(event.deltaY) > Math.abs(event.deltaX)) {
+            event.preventDefault();
+            strip.scrollLeft += event.deltaY;
+        }
+    }, { passive: false });
 
-    deselectAllBtn.addEventListener('click', () => {
-        selection.clear();
-        updateSelectionUi();
-    });
-
-    selectionForm.addEventListener('submit', () => {
-        if (selection.size === 0) {
-            return false;
+    document.addEventListener('keydown', (event) => {
+        if (! dialog.open || event.ctrlKey || event.metaKey || event.altKey) {
+            return;
         }
 
-        selectionIdsContainer.innerHTML = '';
-        selection.forEach(photoId => {
+        const action = {
+            ArrowRight: next,
+            ArrowLeft: previous,
+            Home: () => show(0),
+            End: () => show(shown.length - 1),
+            s: () => selection.toggle(shown[index].id),
+        }[event.key.length === 1 ? event.key.toLowerCase() : event.key];
+
+        if (action) {
+            event.preventDefault();
+            action();
+        }
+    });
+
+    selection.onChange(() => {
+        if (dialog.open) {
+            drawSelection();
+        }
+    });
+
+    return {
+        open(id, list = photos) {
+            shown = list;
+            index = Math.max(0, shown.findIndex((photo) => photo.id === id));
+            buildStrip();
+            dialog.showModal();
+            show(index, 0, false);
+            // Start on the strip, so that Enter or Space cannot change the selection by surprise.
+            (strip.offsetHeight ? strip.children[index] : byId('viewer-close')).focus({ preventScroll: true });
+        },
+        onClose: (listener) => dialog.addEventListener('close', () => listener(shown[index].id)),
+    };
+}
+
+/** The selected photos, in the order of the gallery, to check them before the download. */
+function initReview(photos, selection, viewer) {
+    const dialog = byId('review');
+    const list = byId('review-list');
+    const undoButton = byId('review-undo');
+    const items = new Map();
+    let removedIds = []; // Last removal, for "Annuler le retrait".
+
+    function createItem(photo) {
+        const item = byId('review-template').content.firstElementChild.cloneNode(true);
+        const img = item.querySelector('img');
+        const openButton = item.querySelector('.photo-open');
+        const removeButton = item.querySelector('.review-remove');
+
+        item.style.setProperty('--ratio', photo.ratio);
+        item.querySelector('span').textContent = photo.sectionName;
+        img.src = photo.thumbnail;
+        img.alt = photo.alt;
+        openButton.setAttribute('aria-label', `Agrandir : ${photo.alt}`);
+        openButton.addEventListener('click', () => viewer.open(photo.id, selection.photos()));
+        removeButton.setAttribute('aria-label', `Retirer : ${photo.alt}`);
+        removeButton.addEventListener('click', () => {
+            const position = Array.from(list.children).indexOf(item);
+
+            remove([photo.id]);
+            (list.children[Math.min(position, list.children.length - 1)]?.querySelector('.review-remove') ?? undoButton).focus();
+        });
+
+        return item;
+    }
+
+    function itemOf(photo) {
+        if (! items.has(photo.id)) {
+            items.set(photo.id, createItem(photo));
+        }
+
+        return items.get(photo.id);
+    }
+
+    function remove(ids) {
+        removedIds = ids;
+        selection.set(ids, false);
+    }
+
+    function draw() {
+        const isEmpty = selection.count() === 0;
+
+        list.replaceChildren(...selection.photos().map(itemOf));
+        removedIds = removedIds.filter((id) => ! selection.has(id));
+        undoButton.hidden = removedIds.length === 0;
+        byId('review-clear').hidden = isEmpty;
+        byId('review-hint').hidden = isEmpty;
+        byId('review-empty').hidden = ! isEmpty;
+    }
+
+    byId('review-btn').addEventListener('click', () => {
+        removedIds = [];
+        draw();
+        dialog.showModal();
+        dialog.querySelector('.review-body').scrollTop = 0;
+    });
+
+    byId('review-clear').addEventListener('click', () => {
+        remove(selection.photos().map((photo) => photo.id));
+        undoButton.focus();
+    });
+
+    undoButton.addEventListener('click', () => {
+        const firstRestored = photos.find((photo) => removedIds.includes(photo.id));
+
+        selection.set(removedIds, true);
+        itemOf(firstRestored).querySelector('.review-remove').focus();
+    });
+
+    all('[data-review-close]').forEach((button) => button.addEventListener('click', () => dialog.close()));
+
+    dialog.addEventListener('close', () => {
+        const target = selection.count() > 0 ? byId('review-btn') : document.querySelector('[data-select-photo]');
+        target.focus({ preventScroll: true });
+    });
+
+    // Back from the viewer: focus the last photo seen, in the review or in the gallery.
+    viewer.onClose((id) => {
+        if (dialog.open) {
+            (items.get(id)?.isConnected ? items.get(id).querySelector('.photo-open') : dialog.querySelector('[data-review-close]')).focus();
+
+            return;
+        }
+
+        const openButton = document.querySelector(`.photo[data-photo-id="${id}"] [data-open-photo]`);
+        openButton.focus({ preventScroll: true });
+        openButton.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    });
+
+    selection.onChange(() => {
+        if (dialog.open) {
+            draw();
+        }
+    });
+}
+
+function initSelectionDownload(selection) {
+    const buttons = all('[data-download-selection]');
+    let busyTimer = null;
+
+    function draw(isBusy) {
+        clearTimeout(busyTimer);
+        buttons.forEach((button) => {
+            button.disabled = isBusy || selection.count() === 0;
+            button.setAttribute('aria-busy', String(isBusy));
+            button.querySelector('[data-label]').textContent = isBusy ? 'Préparation…' : 'Télécharger';
+            button.querySelector('[data-label-end]').hidden = isBusy;
+        });
+    }
+
+    byId('selection-download-form').addEventListener('submit', (event) => {
+        if (selection.count() === 0) {
+            event.preventDefault();
+
+            return;
+        }
+
+        byId('selection-ids-container').replaceChildren(...selection.photos().map((photo) => {
             const input = document.createElement('input');
+
             input.type = 'hidden';
             input.name = 'photo_ids[]';
-            input.value = photoId;
-            selectionIdsContainer.appendChild(input);
-        });
+            input.value = photo.id;
 
-        selectionDownloadBtn.disabled = true;
-        selectionDownloadLabel.textContent = 'Préparation…';
+            return input;
+        }));
+
+        // The page stays open while the browser downloads: block double clicks, then give the button back.
+        draw(true);
+        busyTimer = setTimeout(() => draw(false), 4000);
     });
+
+    selection.onChange(() => draw(false));
 }
 
 initGalleryPage();

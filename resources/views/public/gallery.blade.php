@@ -1,320 +1,208 @@
-<x-layout robots="noindex, nofollow">
-    <x-slot name="title">{{ $photoGallery->name }} - Galerie</x-slot>
-    <x-slot name="description">Explorez la galerie de photos de {{ $photoGallery->name }}. Découvrez des moments capturés par Pinaton Photographie.</x-slot>
-
-    @vite('resources/js/gallery.js')
+<x-gallery-layout :title="$photoGallery->name">
+    <x-slot name="head">
+        @vite('resources/js/gallery.js')
+        @production
+            <x-plausible::tracking extensions="outbound-links, file-downloads" />
+        @endproduction
+    </x-slot>
 
     <script type="application/json" data-gallery-state>{!! json_encode($slideshowData, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
 
-    <style>
-        body {
-            font-family: 'Inter', sans-serif;
-        }
-        .font-display {
-            font-family: 'Playfair Display', serif;
-        }
-        .masonry-grid {
-            display: flex;
-            gap: 1.5rem;
-            align-items: flex-start;
-        }
-        .masonry-column {
-            display: flex;
-            flex-direction: column;
-            flex: 1 1 0;
-            min-width: 0;
-        }
-        .masonry-item {
-            margin-bottom: 1.5rem;
-        }
-        .masonry-item.selected {
-            outline: 3px solid #111827;
-            outline-offset: 2px;
-        }
-        .photo-select-checkbox {
-            opacity: 1;
-            background: radial-gradient(circle, rgba(0, 0, 0, 0.45) 40%, rgba(0, 0, 0, 0) 75%);
-            transition: opacity 0.2s ease, filter 0.2s ease;
-        }
-        .photo-select-checkbox:hover {
-            filter: brightness(1.35);
-        }
-        @media (hover: hover) and (pointer: fine) {
-            .photo-select-checkbox {
-                opacity: 0;
-            }
-            .masonry-item:hover .photo-select-checkbox,
-            .photo-select-checkbox.checked {
-                opacity: 1;
-            }
-        }
-        .slideshow-modal {
-            opacity: 0;
-            pointer-events: none;
-            transition: opacity 0.4s ease;
-        }
-        .slideshow-modal.active {
-            opacity: 1;
-            pointer-events: auto;
-        }
-        .slide-image {
-            transition: transform 0.4s ease, opacity 0.4s ease;
-            position: absolute;
-            inset: 0;
-            width: 100%;
-            height: 100%;
-            object-fit: contain;
-        }
-        .slide-image.prev {
-            transform: translateX(-100%);
-            opacity: 0;
-        }
-        .slide-image.current {
-            transform: translateX(0);
-            opacity: 1;
-        }
-        .slide-image.next {
-            transform: translateX(100%);
-            opacity: 0;
-        }
-        .slide-image.sliding-out-left {
-            transform: translateX(-100%);
-            opacity: 0;
-        }
-        .slide-image.sliding-out-right {
-            transform: translateX(100%);
-            opacity: 0;
-        }
-        .slide-image.slide-loading {
-            opacity: 0;
-        }
-        .slide-image.sliding-in-left {
-            animation: slideInFromLeft 0.4s ease forwards;
-        }
-        .slide-image.sliding-in-right {
-            animation: slideInFromRight 0.4s ease forwards;
-        }
-        @keyframes slideInFromLeft {
-            from {
-                transform: translateX(-100%);
-                opacity: 0;
-            }
-            to {
-                transform: translateX(0);
-                opacity: 1;
-            }
-        }
-        @keyframes slideInFromRight {
-            from {
-                transform: translateX(100%);
-                opacity: 0;
-            }
-            to {
-                transform: translateX(0);
-                opacity: 1;
-            }
-        }
-        .image-container {
-            position: relative;
-            width: 100%;
-            height: 80vh;
-            overflow: hidden;
-        }
-        .slide-spinner {
-            position: absolute;
-            inset: 0;
-            z-index: 10;
-            display: none;
-            align-items: center;
-            justify-content: center;
-            pointer-events: none;
-        }
-        .slide-spinner.active {
-            display: flex;
-        }
-        .spinner-ring {
-            width: 3rem;
-            height: 3rem;
-            border: 3px solid rgba(255, 255, 255, 0.25);
-            border-top-color: rgba(255, 255, 255, 0.9);
-            border-radius: 9999px;
-            animation: spinnerSpin 0.8s linear infinite;
-        }
-        @keyframes spinnerSpin {
-            to {
-                transform: rotate(360deg);
-            }
-        }
-    </style>
+    @php
+        $cover = $photoGallery->coverPhoto;
+    @endphp
 
-    <!-- Gallery Header -->
-    <section class="pt-32 pb-12 bg-gray-50">
-        <div class="container mx-auto px-6">
-            <div class="max-w-4xl mx-auto text-center">
-                @if ($photoGallery->coverPhoto)
-                    <div class="relative rounded-2xl overflow-hidden mb-8 shadow-2xl mt-16">
-                        <img src="{{ route('display.show', ['gallery' => $photoGallery->coverPhoto->photo_gallery_id, 'photo' => basename($photoGallery->coverPhoto->path)]) }}"
-                            alt="Cover for {{ $photoGallery->name }}"
-                            class="w-full h-80 md:h-[32rem] object-cover">
-                        <div class="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent"></div>
-                        <div class="absolute bottom-0 left-0 right-0 p-8 text-white">
-                            <h1 class="text-3xl md:text-4xl font-display font-bold mb-2">{{ $photoGallery->name }}</h1>
-                            @if ($photoGallery->description)
-                                <p class="text-white/80">{{ $photoGallery->description }}</p>
-                            @endif
-                        </div>
-                    </div>
-                @else
-                    <div class="mb-8">
-                        <p class="text-sm font-medium tracking-[0.2em] uppercase mb-4 text-gray-500">Galerie Privée</p>
-                        <h1 class="text-4xl md:text-5xl font-display font-bold text-gray-900 mb-4">{{ $photoGallery->name }}</h1>
-                        @if ($photoGallery->description)
-                            <p class="text-gray-600">{{ $photoGallery->description }}</p>
-                        @endif
-                    </div>
-                @endif
+    <main class="gallery">
+        <!-- Header -->
+        <header class="site-bar">
+            <a class="brand" href="{{ route('home') }}">Pinaton Photographie</a>
+            <a class="site-link" href="{{ route('public.select') }}">Autre galerie</a>
+        </header>
 
-                <div class="flex flex-wrap justify-center gap-4">
-                    <a href="{{ route('public.download', $photoGallery->access_code) }}"
-                       class="inline-flex items-center px-6 py-3 bg-gray-900 text-white rounded-full font-medium transition-all hover:shadow-lg hover:scale-105">
-                        <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3"/>
+        <div @class(['gallery-head', 'gallery-head-compact' => $cover])>
+            <div class="gallery-title">
+                <h1>{{ $photoGallery->name }}</h1>
+                <p>
+                    @if ($photoGallery->description)
+                        <span>{{ $photoGallery->description }}</span>
+                    @endif
+                    <strong>{{ $photoCount }} photo{{ $photoCount > 1 ? 's' : '' }}</strong>
+                </p>
+            </div>
+            @if ($photoCount > 0)
+                <div class="gallery-actions">
+                    <button type="button" id="slideshow-btn" class="btn btn-light">Diaporama</button>
+                    <a href="{{ route('public.download', $photoGallery->access_code) }}" class="btn">
+                        <svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M12 4v11m-5-5 5 5 5-5M4 20h16" />
                         </svg>
-                        Télécharger la galerie
+                        Tout télécharger
                     </a>
-                     <button id="slideshow-btn"
-                             class="group cursor-pointer inline-flex items-center px-6 py-3 border-2 border-gray-900 text-gray-900 rounded-full font-medium transition-all hover:bg-gray-100 hover:shadow-lg hover:scale-105">
-                         <svg class="w-5 h-5 mr-2 transition-transform group-hover:scale-110" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/>
-                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7Z"/>
-                         </svg>
-                         Diaporama
-                     </button>
-                 </div>
-            </div>
-        </div>
-    </section>
-
-    <!-- Gradient Transition -->
-    <div class="h-24 bg-gradient-to-b from-gray-50 to-white"></div>
-
-    <!-- Photo Grid -->
-    <section class="pb-12 bg-white">
-        <div class="container mx-auto px-6">
-            <div id="selection-bar"
-                class="hidden sticky top-20 z-30 mb-6 flex flex-col items-stretch gap-3 rounded-2xl bg-gray-900 px-4 py-3 text-white shadow-lg sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-4 sm:rounded-full sm:px-6">
-                <span id="selection-counter" class="w-full text-center font-medium sm:w-auto sm:text-left">0 photo sélectionnée</span>
-                <div class="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center sm:gap-2">
-                    <button type="button" id="select-all-btn"
-                        class="inline-flex min-h-11 w-full items-center justify-center rounded-full px-3 text-center text-sm font-medium leading-tight transition-colors hover:bg-white/10 sm:min-h-0 sm:w-auto sm:px-4">
-                        Tout sélectionner
-                    </button>
-                    <button type="button" id="deselect-all-btn"
-                        class="inline-flex min-h-11 w-full items-center justify-center rounded-full px-3 text-center text-sm font-medium leading-tight transition-colors hover:bg-white/10 sm:min-h-0 sm:w-auto sm:px-4">
-                        Tout désélectionner
-                    </button>
-                    <form id="selection-download-form"
-                        class="col-span-2 w-full sm:col-auto sm:w-auto"
-                        action="{{ route('public.download-selection', $photoGallery->access_code) }}"
-                        method="POST">
-                        @csrf
-                        <div id="selection-ids-container" class="hidden"></div>
-                        <button type="submit" id="selection-download-btn" disabled
-                            class="ml-0 inline-flex min-h-11 w-full items-center justify-center rounded-full bg-white px-4 text-center text-sm font-medium whitespace-nowrap text-gray-900 transition-all disabled:cursor-not-allowed disabled:opacity-40 sm:ml-2 sm:min-h-0 sm:w-auto sm:px-5">
-                            <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3"/>
-                            </svg>
-                            <span id="selection-download-label">Télécharger la sélection</span>
-                        </button>
-                    </form>
-                </div>
-            </div>
-            @if ($errors->any())
-                <div class="mb-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-red-700">
-                    {{ $errors->first() }}
                 </div>
             @endif
-            @foreach ($photoGallery->sections as $section)
-                <div class="mb-12">
-                    @if ($photoGallery->sections->count() > 1)
-                        <h2 class="text-2xl font-display font-bold text-gray-900 mb-6">{{ $section->name }}</h2>
-                    @endif
-                    <div class="masonry-grid">
-                        @foreach ($section->photos as $photo)
-                            <div class="masonry-item group relative overflow-hidden rounded-lg shadow-md cursor-pointer hover-lift js-slideshow-item"
-                                 data-section-id="{{ $section->id }}"
-                                 data-photo-index="{{ $loop->index }}"
-                                 data-photo-id="{{ $photo->id }}">
-                                <div class="photo-placeholder relative w-full bg-gray-100 overflow-hidden">
-                                    <img @if ($photo->width && $photo->height)
-                                            src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
-                                            data-src="{{ route('thumbnails.show', ['gallery' => $photo->photo_gallery_id, 'photo' => basename($photo->path)]) }}"
-                                            width="{{ $photo->width }}"
-                                            height="{{ $photo->height }}"
-                                            style="aspect-ratio: {{ $photo->width }} / {{ $photo->height }};"
-                                            class="js-lazy-img w-full h-auto object-cover"
-                                            @else
-                                            src="{{ route('thumbnails.show', ['gallery' => $photo->photo_gallery_id, 'photo' => basename($photo->path)]) }}"
-                                            class="w-full h-auto object-cover"
-                                            @endif
-                                        alt="{{ $photo->alt ?? 'Photo #' . $photo->id }}"
-                                        loading="lazy">
-                                    <div class="js-lazy-spinner absolute inset-0 flex items-center justify-center opacity-0 pointer-events-none transition-opacity duration-200">
-                                        <div class="h-8 w-8 rounded-full border-2 border-gray-300 border-t-gray-600 animate-spin"></div>
-                                    </div>
-                                </div>
-                                <label class="photo-select-checkbox absolute right-3 top-3 z-10 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full"
-                                       onclick="event.stopPropagation()">
-                                    <input type="checkbox" data-photo-checkbox value="{{ $photo->id }}"
-                                        class="js-photo-checkbox h-5 w-5 cursor-pointer accent-white">
-                                </label>
-                                <div class="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-end">
-                                    <div class="p-4 transform translate-y-full group-hover:translate-y-0 transition-transform duration-300">
-                                        <p class="text-white font-medium">{{ $photo->alt ?? 'Photo #' . $photo->id }}</p>
-                                    </div>
-                                </div>
-                            </div>
-                        @endforeach
-                    </div>
-                </div>
-            @endforeach
         </div>
-    </section>
 
-        <!-- Slideshow Modal -->
-        <div id="slideshow-modal"
-            class="slideshow-modal fixed inset-0 bg-black/80 z-50 flex items-center justify-center">
-            <button id="close-slideshow"
-                class="absolute top-4 right-4 text-white text-4xl cursor-pointer hover:text-gray-300">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5"
-                    stroke="currentColor" class="size-6">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
-                </svg>
-            </button>
-            <button id="prev-btn" class="absolute left-4 text-white text-5xl cursor-pointer hover:text-gray-300">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5"
-                    stroke="currentColor" class="size-6">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 15.75 3 12m0 0 3.75-3.75M3 12h18" />
-                </svg>
-            </button>
-            <button id="next-btn" class="absolute right-4 text-white text-5xl cursor-pointer hover:text-gray-300">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5"
-                    stroke="currentColor" class="size-6">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M17.25 8.25 21 12m0 0-3.75 3.75M21 12H3" />
-                </svg>
-            </button>
+        @if ($errors->any())
+            <p class="notice" role="alert">{{ $errors->first() }}</p>
+        @endif
 
-            <div id="slideshow-container" class="max-w-5xl w-full p-4 relative">
-                <div class="image-container relative overflow-hidden rounded-lg">
-                    <img id="current-slide" class="slide-image current" src="" alt="">
-                    <div id="slide-spinner" class="slide-spinner">
-                        <div class="spinner-ring"></div>
-                    </div>
+        <!-- Cover: cropped to a banner in landscape, always whole when square or in portrait -->
+        @if ($cover)
+            <div @class(['cover', 'cover-whole' => $cover->aspectRatio() < 1.3]) style="--ratio: {{ $cover->aspectRatio() }}">
+                <img src="{{ route('display.show', ['gallery' => $cover->photo_gallery_id, 'photo' => basename($cover->path)]) }}"
+                    alt="{{ $cover->alt ?? 'Couverture de la galerie ' . $photoGallery->name }}"
+                    fetchpriority="high">
+            </div>
+        @endif
+
+        <!-- Section tabs -->
+        @if ($sections->count() > 1)
+            <nav class="section-tabs" aria-label="Parties de la galerie">
+                <ul>
+                    @foreach ($sections as $section)
+                        <li><a href="#section-{{ $section->id }}">{{ $section->name }}</a></li>
+                    @endforeach
+                </ul>
+            </nav>
+        @endif
+
+        <!-- Photos -->
+        @foreach ($sections as $section)
+            <section id="section-{{ $section->id }}" class="gallery-section">
+                @if ($sections->count() > 1)
+                    <header>
+                        <h2>{{ $section->name }}</h2>
+                        <p>{{ $section->photos->count() }} photo{{ $section->photos->count() > 1 ? 's' : '' }}</p>
+                        <button type="button" data-select-section="{{ $section->id }}"><span data-label>Sélectionner</span><span class="wide-only"> cette partie</span></button>
+                    </header>
+                @endif
+                <ul class="photo-rows">
+                    @foreach ($section->photos as $photo)
+                        @php
+                            $alt = $photo->alt ?? 'Photo #' . $photo->id;
+                        @endphp
+                        <li class="photo" data-photo-id="{{ $photo->id }}" style="--ratio: {{ $photo->aspectRatio() }}">
+                            <button type="button" class="photo-open" data-open-photo aria-label="Agrandir : {{ $alt }}">
+                                <img @if ($photo->width && $photo->height)
+                                        src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+                                        data-src="{{ route('thumbnails.show', ['gallery' => $photo->photo_gallery_id, 'photo' => basename($photo->path)]) }}"
+                                        width="{{ $photo->width }}"
+                                        height="{{ $photo->height }}"
+                                        class="js-lazy-img"
+                                    @else
+                                        src="{{ route('thumbnails.show', ['gallery' => $photo->photo_gallery_id, 'photo' => basename($photo->path)]) }}"
+                                    @endif
+                                    alt="{{ $alt }}"
+                                    loading="lazy">
+                                <span class="js-lazy-spinner photo-spinner"></span>
+                            </button>
+                            <button type="button" class="photo-check" data-select-photo aria-pressed="false" aria-label="Sélectionner : {{ $alt }}">
+                                <svg fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path d="m5 12.5 4.5 4.5L19 7.5" />
+                                </svg>
+                            </button>
+                        </li>
+                    @endforeach
+                </ul>
+            </section>
+        @endforeach
+    </main>
+
+    <!-- Selection bar -->
+    <div id="selection-bar" class="action-bar" role="region" aria-label="Sélection de photos" inert>
+        <strong aria-live="polite"><span data-selection-count>0 photo</span><span data-selection-word> sélectionnée</span></strong>
+        <button type="button" id="deselect-all-btn">Effacer</button>
+        <button type="button" id="select-all-btn">Tout<span class="wide-only"> sélectionner</span></button>
+        <button type="button" id="review-btn" class="btn-review">Revoir<span class="wide-only"> la sélection</span></button>
+        <button type="submit" id="selection-download-btn" form="selection-download-form" class="btn-download" data-download-selection disabled>
+            <svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 4v11m-5-5 5 5 5-5M4 20h16" />
+            </svg>
+            <span><span data-label>Télécharger</span><span class="wide-only" data-label-end> la sélection</span></span>
+        </button>
+    </div>
+
+    <form id="selection-download-form" action="{{ route('public.download-selection', $photoGallery->access_code) }}" method="POST">
+        @csrf
+        <div id="selection-ids-container"></div>
+    </form>
+
+    <!-- Viewer -->
+    <dialog id="viewer" class="viewer" aria-label="Photo agrandie">
+        <div class="viewer-top">
+            <p><span><span id="viewer-index">1</span> / <span id="viewer-total">{{ $photoCount }}</span></span><span id="viewer-section"></span></p>
+            <button type="button" id="viewer-select" class="viewer-select" aria-pressed="false">
+                <svg fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="m5 12.5 4.5 4.5L19 7.5" />
+                </svg>
+                <span id="viewer-select-label">Sélectionner</span>
+            </button>
+            <a id="viewer-download" href="#" download aria-label="Télécharger cette photo">
+                <svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 4v11m-5-5 5 5 5-5M4 20h16" />
+                </svg>
+                <span class="wide-only">Télécharger</span>
+            </a>
+            <button type="button" id="viewer-close" aria-label="Fermer">
+                <svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M6 6l12 12M18 6 6 18" />
+                </svg>
+            </button>
+        </div>
+        <div id="viewer-stage" class="viewer-stage">
+            <img id="viewer-image" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="">
+            <button type="button" id="viewer-prev" class="viewer-prev" aria-label="Photo précédente">
+                <svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="m15 5-7 7 7 7" />
+                </svg>
+            </button>
+            <button type="button" id="viewer-next" class="viewer-next" aria-label="Photo suivante">
+                <svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="m9 5 7 7-7 7" />
+                </svg>
+            </button>
+        </div>
+        <p id="viewer-caption" class="viewer-caption"></p>
+        <div id="viewer-strip" class="viewer-strip" role="group" aria-label="Toutes les photos"></div>
+    </dialog>
+
+    <!-- Selection review -->
+    <dialog id="review" class="review" aria-labelledby="review-title">
+        <div class="review-body">
+            <header class="review-head">
+                <div>
+                    <h2 id="review-title">Votre sélection</h2>
+                    <p id="review-hint">Agrandissez une photo pour la comparer, retirez celles à écarter, puis téléchargez.</p>
                 </div>
-                <div class="text-white text-center mt-6">
-                    <p id="slide-counter" class="text-sm font-medium tracking-wider"></p>
-                    <p id="slide-alt" class="mt-2 text-white/80"></p>
-                </div>
+                <button type="button" class="btn btn-light" data-review-close aria-label="Revenir à la galerie">
+                    <svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M6 6l12 12M18 6 6 18" />
+                    </svg>
+                    <span class="wide-only">Revenir à la galerie</span>
+                </button>
+            </header>
+            <ul id="review-list" class="photo-rows"></ul>
+            <div id="review-empty" class="review-empty" hidden>
+                <p>Aucune photo sélectionnée. Cochez dans la galerie celles à garder.</p>
+                <button type="button" class="btn" data-review-close>Choisir des photos</button>
             </div>
         </div>
-</x-layout>
+        <div class="action-bar action-bar-static" role="group" aria-label="Actions sur la sélection">
+            <strong aria-live="polite"><span data-selection-count>0 photo</span><span data-selection-word> sélectionnée</span></strong>
+            <button type="button" id="review-undo" hidden>Annuler<span class="wide-only"> le retrait</span></button>
+            <button type="button" id="review-clear">Tout retirer</button>
+            <button type="submit" form="selection-download-form" class="btn-download" data-download-selection disabled>
+                <svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 4v11m-5-5 5 5 5-5M4 20h16" />
+                </svg>
+                <span><span data-label>Télécharger</span><span class="wide-only" data-label-end> la sélection</span></span>
+            </button>
+        </div>
+        <template id="review-template">
+            <li class="review-photo">
+                <button type="button" class="photo-open"><img alt="" loading="lazy"></button>
+                <div><span></span><button type="button" class="review-remove">Retirer</button></div>
+            </li>
+        </template>
+    </dialog>
+</x-gallery-layout>

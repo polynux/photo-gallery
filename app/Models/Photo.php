@@ -90,6 +90,14 @@ class Photo extends Model
     }
 
     /**
+     * Width over height, 3:2 when the dimensions are unknown.
+     */
+    public function aspectRatio(): float
+    {
+        return $this->width && $this->height ? round($this->width / $this->height, 4) : 1.5;
+    }
+
+    /**
      * Generate the WebP derivatives (grid thumbnail and display image) for this photo.
      *
      * @throws Throwable

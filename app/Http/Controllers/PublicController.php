@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Photo;
 use App\Models\PhotoGallery;
+use App\Models\PhotoSection;
 use App\Services\GalleryZipStream;
 use App\Services\ThumbnailService;
 use Illuminate\Http\RedirectResponse;
@@ -97,7 +98,7 @@ class PublicController extends Controller
     public function gallery(string $accessCode): RedirectResponse|View
     {
         $photoGallery = PhotoGallery::query()->where('access_code', Str::upper($accessCode))
-            ->with(['sections' => function ($query) {
+            ->with(['coverPhoto', 'sections' => function ($query) {
                 $query->orderBy('position')->with(['photos' => function ($q) {
                     $q->orderBy('position');
                 }]);
@@ -108,19 +109,25 @@ class PublicController extends Controller
             return redirect()->route('public.show', $photoGallery->access_code);
         }
 
+        $sections = $photoGallery->sections
+            ->filter(fn (PhotoSection $section): bool => $section->photos->isNotEmpty())
+            ->values();
+
         $slideshowData = [
             'lazyRootMargin' => config('gallery.lazy_root_margin', 800),
-            'sections' => $photoGallery->sections->map(function ($section) {
+            'sections' => $sections->map(function ($section) {
                 return [
                     'id' => $section->id,
                     'name' => $section->name,
                     'photos' => $section->photos->map(function ($photo) {
+                        $file = ['gallery' => $photo->photo_gallery_id, 'photo' => basename($photo->path)];
+
                         return [
                             'id' => $photo->id,
-                            'src' => route('display.show', [
-                                'gallery' => $photo->photo_gallery_id,
-                                'photo' => basename($photo->path),
-                            ]),
+                            'src' => route('display.show', $file),
+                            'thumbnail' => route('thumbnails.show', $file),
+                            'original' => route('photos.show', $file),
+                            'ratio' => $photo->aspectRatio(),
                             'alt' => $photo->alt ?? 'Photo #' . $photo->id,
                         ];
                     })->values()->toArray(),
@@ -130,6 +137,8 @@ class PublicController extends Controller
 
         return view('public.gallery', [
             'photoGallery' => $photoGallery,
+            'sections' => $sections,
+            'photoCount' => $sections->sum(fn (PhotoSection $section): int => $section->photos->count()),
             'slideshowData' => $slideshowData,
         ]);
     }
