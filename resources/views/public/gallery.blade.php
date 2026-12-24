@@ -130,7 +130,7 @@
     <!-- Viewer -->
     <dialog id="viewer" class="viewer" aria-label="Photo agrandie">
         <div class="viewer-top">
-            <p><span><span id="viewer-index">1</span> / <span id="viewer-total">{{ $photoCount }}</span></span><span id="viewer-section"></span></p>
+            <p aria-live="polite" aria-atomic="true"><span><span id="viewer-index">1</span> / <span id="viewer-total">{{ $photoCount }}</span></span><span id="viewer-section"></span></p>
             <button type="button" id="viewer-select" class="viewer-select" aria-pressed="false">
                 <svg fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true">
                     <path d="m5 12.5 4.5 4.5L19 7.5" />
@@ -162,7 +162,7 @@
                 </svg>
             </button>
         </div>
-        <p id="viewer-caption" class="viewer-caption"></p>
+        <p id="viewer-caption" class="viewer-caption" aria-live="polite"></p>
         <div id="viewer-strip" class="viewer-strip" role="group" aria-label="Toutes les photos"></div>
     </dialog>
 

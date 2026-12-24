@@ -24,7 +24,12 @@ function drawCode() {
         return;
     }
 
-    code.value = code.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, CODE_LENGTH);
+    const cleaned = code.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, CODE_LENGTH);
+
+    if (cleaned !== code.value) {
+        code.value = cleaned;
+    }
+
     codeBoxes.forEach((box, index) => {
         box.textContent = code.value[index] ?? '';
         box.classList.toggle('is-active', index === Math.min(code.value.length, CODE_LENGTH - 1));
@@ -80,7 +85,9 @@ function waitBeforeRetry(seconds) {
 
 fields.forEach((field) => {
     field.addEventListener('input', () => {
-        drawCode();
+        if (field === code) {
+            drawCode();
+        }
 
         if (submit.disabled) {
             return;
@@ -101,7 +108,6 @@ togglePassword.addEventListener('click', () => {
 
     password.type = reveal ? 'text' : 'password';
     togglePassword.textContent = reveal ? 'Masquer' : 'Afficher';
-    togglePassword.setAttribute('aria-pressed', String(reveal));
     password.focus();
 });
 
@@ -117,6 +123,7 @@ form.addEventListener('submit', (event) => {
 drawCode();
 
 if (form.dataset.retryAfter) {
+    submit.disabled = true;
     waitBeforeRetry(Number(form.dataset.retryAfter));
 } else if (notice.textContent) {
     password.focus({ preventScroll: true });

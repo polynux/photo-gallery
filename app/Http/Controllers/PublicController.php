@@ -54,12 +54,14 @@ class PublicController extends Controller
 
     public function authenticateSelect(Request $request): RedirectResponse
     {
-        $request->merge([
-            'access_code' => Str::upper(trim((string) $request->input('access_code'))),
-        ]);
+        $accessCode = $request->input('access_code');
+
+        if (is_string($accessCode)) {
+            $request->merge(['access_code' => Str::upper(trim($accessCode))]);
+        }
 
         $validated = $request->validate([
-            'access_code' => ['required', 'string'],
+            'access_code' => ['required', 'string', 'max:24'],
             'password' => ['required', 'string', 'max:255'],
         ], [
             'access_code.required' => 'Saisissez le code reçu avec vos photos.',

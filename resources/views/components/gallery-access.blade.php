@@ -36,12 +36,12 @@
                     <div class="password-input">
                         <input type="password" id="password" name="password" maxlength="255" autocomplete="current-password"
                             required aria-invalid="{{ ! $retryAfter && $errors->has('password') ? 'true' : 'false' }}" aria-describedby="password-error access-notice">
-                        <button type="button" data-toggle-password aria-pressed="false" aria-controls="password">Afficher</button>
+                        <button type="button" data-toggle-password aria-controls="password">Afficher</button>
                     </div>
                     <p class="field-error" id="password-error">{{ $refused || $retryAfter ? '' : $errors->first('password') }}</p>
                 </div>
 
-                <button type="submit" class="btn" @disabled($retryAfter)>Ouvrir la galerie</button>
+                <button type="submit" class="btn">Ouvrir la galerie</button>
 
                 {{ $help }}
             </form>

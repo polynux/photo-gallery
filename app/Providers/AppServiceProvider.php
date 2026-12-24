@@ -29,7 +29,8 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         RateLimiter::for('gallery-auth', function (Request $request): array {
-            $accessCode = (string) ($request->route('access_code') ?? $request->input('access_code', ''));
+            $accessCode = $request->route('access_code') ?? $request->input('access_code');
+            $accessCode = is_string($accessCode) ? $accessCode : '';
             $tooManyAttempts = app(PublicController::class)->tooManyAttempts(...);
 
             return [
