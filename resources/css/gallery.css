@@ -381,6 +381,10 @@
             opacity: 1;
         }
 
+        .code-input input[aria-invalid='true'] {
+            border-color: var(--color-red-600);
+        }
+
         .code-input span,
         .password-input button {
             display: none;

@@ -4,6 +4,7 @@ const form = document.querySelector('[data-access-form]');
 const code = form.querySelector('[name="access_code"]');
 const password = form.querySelector('[name="password"]');
 const notice = document.getElementById('access-notice');
+const submit = form.querySelector('[type="submit"]');
 const togglePassword = form.querySelector('[data-toggle-password]');
 const codeBoxes = Array.from(form.querySelectorAll('[data-code-box]'));
 const fields = [code, password].filter(Boolean);
@@ -55,9 +56,36 @@ function validate() {
     return ! firstInvalid;
 }
 
+/** Rate limited: the button comes back once the delay sent by the server is over. */
+function waitBeforeRetry(seconds) {
+    const end = Date.now() + seconds * 1000;
+
+    const timer = setInterval(() => {
+        const minutes = Math.ceil((end - Date.now()) / 60000);
+        const message = minutes > 0
+            ? `Trop d’essais. Réessayez dans ${minutes} minute${minutes > 1 ? 's' : ''}.`
+            : 'Vous pouvez réessayer.';
+
+        // The notice is announced by screen readers: only touch it when the text changes.
+        if (notice.textContent !== message) {
+            notice.textContent = message;
+        }
+
+        if (minutes <= 0) {
+            clearInterval(timer);
+            submit.disabled = false;
+        }
+    }, 1000);
+}
+
 fields.forEach((field) => {
     field.addEventListener('input', () => {
         drawCode();
+
+        if (submit.disabled) {
+            return;
+        }
+
         notice.textContent = '';
         // A refusal marks both fields: typing in one clears both, but keeps the other field's own message.
         fields
@@ -88,6 +116,8 @@ form.addEventListener('submit', (event) => {
 
 drawCode();
 
-if (notice.textContent) {
+if (form.dataset.retryAfter) {
+    waitBeforeRetry(Number(form.dataset.retryAfter));
+} else if (notice.textContent) {
     password.focus({ preventScroll: true });
 }

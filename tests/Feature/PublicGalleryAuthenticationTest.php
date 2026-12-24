@@ -126,6 +126,53 @@ test('the limit per ip address leaves room for several galleries by default', fu
     expect(config('gallery.login_rate_limit_per_ip'))->toBeGreaterThan(config('gallery.login_rate_limit'));
 });
 
+test('a rate limited access form says how long to wait and keeps the code', function () {
+    $this->freezeSecond();
+    config()->set('gallery.login_rate_limit', 1);
+    $attempt = ['access_code' => 'LIMITED1', 'password' => 'wrong-password'];
+
+    $this->post(route('public.authenticate-select'), $attempt)->assertRedirect();
+    $this->travel(15)->seconds();
+
+    $this->post(route('public.authenticate-select'), $attempt)
+        ->assertTooManyRequests()
+        ->assertHeader('Retry-After', 45)
+        ->assertViewIs('public.gallery-select')
+        ->assertSee('role="alert">Trop d’essais. Réessayez dans 1 minute.</p>', false)
+        ->assertSee('data-retry-after="45"', false)
+        ->assertSee('<button type="submit" class="btn" disabled>', false)
+        ->assertSee('value="LIMITED1"', false)
+        ->assertDontSee('aria-invalid="true"', false)
+        ->assertDontSee('wrong-password');
+});
+
+test('a rate limited direct link stays on its password page', function () {
+    config()->set('gallery.login_rate_limit', 1);
+    $gallery = PhotoGallery::factory()->create(['name' => 'Léa et Hugo']);
+    $attempt = ['password' => 'wrong-password'];
+
+    $this->post(route('public.authenticate', $gallery->access_code), $attempt)->assertRedirect();
+
+    $this->post(route('public.authenticate', $gallery->access_code), $attempt)
+        ->assertTooManyRequests()
+        ->assertViewIs('public.login')
+        ->assertSee('Léa et Hugo')
+        ->assertSee('Trop d’essais. Réessayez dans 1 minute.')
+        ->assertSee('<button type="submit" class="btn" disabled>', false)
+        ->assertDontSee('wrong-password');
+});
+
+test('the address limit shows the same rate limited form', function () {
+    config()->set('gallery.login_rate_limit_per_ip', 1);
+
+    $this->post(route('public.authenticate-select'), ['access_code' => 'GUESS001', 'password' => 'wrong-password'])
+        ->assertRedirect();
+
+    $this->post(route('public.authenticate-select'), ['access_code' => 'GUESS002', 'password' => 'wrong-password'])
+        ->assertTooManyRequests()
+        ->assertSee('Trop d’essais. Réessayez dans 1 minute.');
+});
+
 test('authenticated customers can access their gallery page', function () {
     $gallery = PhotoGallery::factory()->create([
         'access_code' => 'ACCESS78',

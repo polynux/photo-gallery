@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Http\Controllers\PublicController;
 use App\Services\ThumbnailService;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -29,12 +30,15 @@ class AppServiceProvider extends ServiceProvider
     {
         RateLimiter::for('gallery-auth', function (Request $request): array {
             $accessCode = (string) ($request->route('access_code') ?? $request->input('access_code', ''));
+            $tooManyAttempts = app(PublicController::class)->tooManyAttempts(...);
 
             return [
                 Limit::perMinute(config('gallery.login_rate_limit'))
-                    ->by(Str::lower($accessCode) . '|' . $request->ip()),
+                    ->by(Str::lower($accessCode) . '|' . $request->ip())
+                    ->response($tooManyAttempts),
                 Limit::perMinute(config('gallery.login_rate_limit_per_ip'))
-                    ->by($request->ip()),
+                    ->by($request->ip())
+                    ->response($tooManyAttempts),
             ];
         });
     }

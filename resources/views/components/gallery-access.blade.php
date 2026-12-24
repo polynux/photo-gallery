@@ -1,5 +1,6 @@
 @php
-    $refused = (bool) session('refused');
+    $refused = ! $retryAfter && session('refused');
+    $waitMinutes = (int) ceil($retryAfter / 60);
 @endphp
 
 <x-gallery-layout :title="$title" :robots="$robots">
@@ -21,12 +22,12 @@
                 <a class="site-link" href="{{ route('home') }}">Retour à l’accueil</a>
             </div>
 
-            <form action="{{ $action }}" method="POST" data-access-form>
+            <form action="{{ $action }}" method="POST" data-access-form @if ($retryAfter) data-retry-after="{{ $retryAfter }}" @endif>
                 @csrf
 
                 <h1>{{ $heading }}</h1>
                 <p class="access-intro">{{ $intro }}</p>
-                <p class="notice" id="access-notice" role="alert">{{ $refused ? $errors->first('password') : '' }}</p>
+                <p class="notice" id="access-notice" role="alert">@if ($retryAfter)Trop d’essais. Réessayez dans {{ $waitMinutes }} minute{{ $waitMinutes > 1 ? 's' : '' }}.@elseif ($refused){{ $errors->first('password') }}@endif</p>
 
                 {{ $slot }}
 
@@ -34,13 +35,13 @@
                     <label for="password">Mot de passe</label>
                     <div class="password-input">
                         <input type="password" id="password" name="password" maxlength="255" autocomplete="current-password"
-                            required aria-invalid="{{ $errors->has('password') ? 'true' : 'false' }}" aria-describedby="password-error access-notice">
+                            required aria-invalid="{{ ! $retryAfter && $errors->has('password') ? 'true' : 'false' }}" aria-describedby="password-error access-notice">
                         <button type="button" data-toggle-password aria-pressed="false" aria-controls="password">Afficher</button>
                     </div>
-                    <p class="field-error" id="password-error">{{ $refused ? '' : $errors->first('password') }}</p>
+                    <p class="field-error" id="password-error">{{ $refused || $retryAfter ? '' : $errors->first('password') }}</p>
                 </div>
 
-                <button type="submit" class="btn">Ouvrir la galerie</button>
+                <button type="submit" class="btn" @disabled($retryAfter)>Ouvrir la galerie</button>
 
                 {{ $help }}
             </form>

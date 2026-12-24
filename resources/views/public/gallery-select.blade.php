@@ -3,6 +3,7 @@
     heading="Ouvrir ma galerie"
     intro="Le code et le mot de passe se trouvent dans le message reçu avec vos photos."
     :action="route('public.authenticate-select')"
+    :retry-after="$retryAfter ?? null"
     :robots="null"
 >
     <div class="field">
@@ -10,7 +11,7 @@
         <div class="code-input">
             <input type="text" id="access-code" name="access_code" value="{{ old('access_code') }}" maxlength="24"
                 autocomplete="username" autocapitalize="characters" spellcheck="false" required
-                aria-invalid="{{ $errors->has('access_code') || session('refused') ? 'true' : 'false' }}"
+                aria-invalid="{{ ! isset($retryAfter) && ($errors->has('access_code') || session('refused')) ? 'true' : 'false' }}"
                 aria-describedby="access-code-error access-notice">
             @for ($box = 0; $box < 8; $box++)
                 <span data-code-box aria-hidden="true"></span>

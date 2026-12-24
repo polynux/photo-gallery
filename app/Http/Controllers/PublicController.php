@@ -8,6 +8,7 @@ use App\Services\GalleryZipStream;
 use App\Services\ThumbnailService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -72,6 +73,25 @@ class PublicController extends Controller
             $validated['password'],
             'Code ou mot de passe incorrect. Vérifiez les deux, puis réessayez.',
         );
+    }
+
+    /**
+     * Response of the gallery-auth limiter: the form the visitor was using, with the time left to wait.
+     *
+     * @param  array<string, int>  $headers
+     */
+    public function tooManyAttempts(Request $request, array $headers): Response
+    {
+        $photoGallery = PhotoGallery::query()
+            ->where('access_code', Str::upper((string) $request->route('access_code')))
+            ->first();
+
+        $request->flashOnly('access_code');
+
+        return response()->view($photoGallery ? 'public.login' : 'public.gallery-select', [
+            'photoGallery' => $photoGallery,
+            'retryAfter' => max($headers['Retry-After'], 1),
+        ], Response::HTTP_TOO_MANY_REQUESTS, $headers);
     }
 
     public function gallery(string $accessCode): RedirectResponse|View

@@ -16,6 +16,7 @@ class GalleryAccess extends Component
         public string $heading,
         public string $intro,
         public string $action,
+        public ?int $retryAfter = null,
         public ?string $robots = 'noindex, nofollow',
     ) {}
 
