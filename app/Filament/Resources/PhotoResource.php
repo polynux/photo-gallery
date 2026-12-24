@@ -79,23 +79,9 @@ class PhotoResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        $query = parent::getEloquentQuery()
+        return parent::getEloquentQuery()
             ->orderBy('position')
             ->with(['photoSection', 'photoGallery']);
-
-        $galleryId = request()->get('photo_gallery_id');
-
-        if ($galleryId) {
-            $query->where('photo_gallery_id', $galleryId);
-        }
-
-        $sectionId = request()->get('photo_section_id');
-
-        if ($sectionId) {
-            $query->where('photo_section_id', $sectionId);
-        }
-
-        return $query;
     }
 
     public static function table(Table $table): Table
@@ -157,13 +143,12 @@ class PhotoResource extends Resource
                             Select::make('photo_section_id')
                                 ->label(__('admin.common.section'))
                                 ->required()
-                                ->options(function () {
-                                    $galleryId = request()->get('photo_gallery_id');
-                                    if (! $galleryId) {
+                                ->options(function (ListPhotos $livewire) {
+                                    if (! $livewire->photo_gallery_id) {
                                         return [];
                                     }
 
-                                    return PhotoSection::where('photo_gallery_id', $galleryId)
+                                    return PhotoSection::where('photo_gallery_id', $livewire->photo_gallery_id)
                                         ->pluck('name', 'id');
                                 }),
                         ])

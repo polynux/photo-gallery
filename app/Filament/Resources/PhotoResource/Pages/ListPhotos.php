@@ -6,13 +6,21 @@ use App\Filament\Resources\PhotoResource;
 use App\Services\PhotoPositionService;
 use Filament\Actions\CreateAction;
 use Filament\Resources\Pages\ListRecords;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Livewire\Attributes\Locked;
+use Livewire\Attributes\Url;
 
 class ListPhotos extends ListRecords
 {
     protected static string $resource = PhotoResource::class;
 
+    #[Locked]
+    #[Url]
     public ?string $photo_gallery_id = null;
 
+    #[Locked]
+    #[Url]
     public ?string $photo_section_id = null;
 
     public function getTitle(): string
@@ -20,12 +28,11 @@ class ListPhotos extends ListRecords
         return __('admin.photo.page_title_index');
     }
 
-    public function mount(): void
+    public function table(Table $table): Table
     {
-        parent::mount();
-
-        $this->photo_gallery_id = request()->get('photo_gallery_id');
-        $this->photo_section_id = request()->get('photo_section_id');
+        return $table->modifyQueryUsing(fn (Builder $query): Builder => $query
+            ->when($this->photo_gallery_id, fn (Builder $query, string $galleryId): Builder => $query->where('photo_gallery_id', $galleryId))
+            ->when($this->photo_section_id, fn (Builder $query, string $sectionId): Builder => $query->where('photo_section_id', $sectionId)));
     }
 
     public function reorder(array $orderIds): void
