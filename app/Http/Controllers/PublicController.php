@@ -37,7 +37,7 @@ class PublicController extends Controller
         $validated = $request->validate([
             'password' => ['required', 'string', 'max:255'],
         ], [
-            'password.required' => 'Le mot de passe est obligatoire',
+            'password.required' => 'Saisissez le mot de passe reçu avec vos photos.',
         ]);
 
         $photoGallery = PhotoGallery::query()->where('access_code', Str::upper($accessCode))->firstOrFail();
@@ -60,8 +60,8 @@ class PublicController extends Controller
             'access_code' => ['required', 'string'],
             'password' => ['required', 'string', 'max:255'],
         ], [
-            'access_code.required' => 'Le code d\'accès est obligatoire',
-            'password.required' => 'Le mot de passe est obligatoire',
+            'access_code.required' => 'Saisissez le code reçu avec vos photos.',
+            'password.required' => 'Saisissez le mot de passe reçu avec vos photos.',
         ]);
 
         $photoGallery = PhotoGallery::query()->where('access_code', $validated['access_code'])->first();
@@ -254,6 +254,7 @@ class PublicController extends Controller
     ): RedirectResponse {
         if (! $photoGallery || ! hash_equals($photoGallery->password, $password)) {
             return back()
+                ->with('refused', true)
                 ->withErrors(['password' => $refusal])
                 ->onlyInput('access_code');
         }
