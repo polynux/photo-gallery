@@ -18,6 +18,10 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class PublicController extends Controller
 {
+    private const CODE_OR_PASSWORD_REFUSED = 'Code ou mot de passe incorrect. Vérifiez les deux, puis réessayez.';
+
+    private const PASSWORD_REFUSED = 'Mot de passe incorrect. Vérifiez les majuscules, puis réessayez.';
+
     public function show(string $accessCode): RedirectResponse|View
     {
         $photoGallery = PhotoGallery::query()->where('access_code', Str::upper($accessCode))->firstOrFail();
@@ -40,6 +44,8 @@ class PublicController extends Controller
             'password' => ['required', 'string', 'max:255'],
         ], [
             'password.required' => 'Saisissez le mot de passe reçu avec vos photos.',
+            'password.string' => self::PASSWORD_REFUSED,
+            'password.max' => self::PASSWORD_REFUSED,
         ]);
 
         $photoGallery = PhotoGallery::query()->where('access_code', Str::upper($accessCode))->firstOrFail();
@@ -48,7 +54,7 @@ class PublicController extends Controller
             $request,
             $photoGallery,
             $validated['password'],
-            'Mot de passe incorrect. Vérifiez les majuscules, puis réessayez.',
+            self::PASSWORD_REFUSED,
         );
     }
 
@@ -65,9 +71,11 @@ class PublicController extends Controller
             'password' => ['required', 'string', 'max:255'],
         ], [
             'access_code.required' => 'Saisissez le code reçu avec vos photos.',
-            'access_code.string' => 'Code ou mot de passe incorrect. Vérifiez les deux, puis réessayez.',
-            'access_code.max' => 'Code ou mot de passe incorrect. Vérifiez les deux, puis réessayez.',
+            'access_code.string' => self::CODE_OR_PASSWORD_REFUSED,
+            'access_code.max' => self::CODE_OR_PASSWORD_REFUSED,
             'password.required' => 'Saisissez le mot de passe reçu avec vos photos.',
+            'password.string' => self::CODE_OR_PASSWORD_REFUSED,
+            'password.max' => self::CODE_OR_PASSWORD_REFUSED,
         ]);
 
         $photoGallery = PhotoGallery::query()->where('access_code', $validated['access_code'])->first();
@@ -76,7 +84,7 @@ class PublicController extends Controller
             $request,
             $photoGallery,
             $validated['password'],
-            'Code ou mot de passe incorrect. Vérifiez les deux, puis réessayez.',
+            self::CODE_OR_PASSWORD_REFUSED,
         );
     }
 

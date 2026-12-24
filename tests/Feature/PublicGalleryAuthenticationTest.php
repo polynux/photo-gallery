@@ -188,7 +188,7 @@ test('gallery selection refuses an access code sent as an array', function () {
     $this->from(route('public.select'))
         ->post(route('public.authenticate-select'), ['access_code' => ['ACCESS12'], 'password' => 'wrong-password'])
         ->assertRedirect(route('public.select'))
-        ->assertSessionHasErrors('access_code');
+        ->assertSessionHasErrors(['access_code' => 'Code ou mot de passe incorrect. Vérifiez les deux, puis réessayez.']);
 
     $this->get(route('public.select'))->assertOk();
 });
@@ -206,28 +206,33 @@ test('a rate limited access form survives an access code sent as an array', func
 
 test('look-alike spellings of an access code share its rate limit', function () {
     config()->set('gallery.login_rate_limit', 1);
-    $gallery = PhotoGallery::factory()->create(['access_code' => 'ACCESS12']);
+    PhotoGallery::factory()->create(['access_code' => 'ACCESS12']);
 
     $this->post(route('public.authenticate-select'), ['access_code' => 'ACCESS12', 'password' => 'wrong-password'])
         ->assertRedirect();
 
     $this->post(route('public.authenticate-select'), ['access_code' => 'acceſſ12', 'password' => 'wrong-password'])
         ->assertTooManyRequests();
-
-    expect($gallery->access_code)->toBe('ACCESS12');
 });
 
-test('a malformed access code is refused in french', function () {
+test('an overlong password is refused in french on both forms', function () {
+    $gallery = PhotoGallery::factory()->create();
+    $password = str_repeat('x', 256);
+
     $this->from(route('public.select'))
-        ->post(route('public.authenticate-select'), ['access_code' => str_repeat('A', 25), 'password' => 'wrong-password'])
-        ->assertSessionHasErrors(['access_code' => 'Code ou mot de passe incorrect. Vérifiez les deux, puis réessayez.']);
+        ->post(route('public.authenticate-select'), ['access_code' => $gallery->access_code, 'password' => $password])
+        ->assertSessionHasErrors(['password' => 'Code ou mot de passe incorrect. Vérifiez les deux, puis réessayez.']);
+
+    $this->from(route('public.show', $gallery->access_code))
+        ->post(route('public.authenticate', $gallery->access_code), ['password' => $password])
+        ->assertSessionHasErrors(['password' => 'Mot de passe incorrect. Vérifiez les majuscules, puis réessayez.']);
 });
 
 test('gallery selection refuses an overlong access code', function () {
     $this->from(route('public.select'))
         ->post(route('public.authenticate-select'), ['access_code' => str_repeat('A', 25), 'password' => 'wrong-password'])
         ->assertRedirect(route('public.select'))
-        ->assertSessionHasErrors('access_code');
+        ->assertSessionHasErrors(['access_code' => 'Code ou mot de passe incorrect. Vérifiez les deux, puis réessayez.']);
 });
 
 test('authenticated customers can access their gallery page', function () {
