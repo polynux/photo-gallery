@@ -38,6 +38,26 @@ test('gallery selection rejects an invalid password', function () {
         ->assertSessionHasErrors('password');
 });
 
+test('gallery selection refuses an unknown code and a wrong password with the same message', function (string $accessCode) {
+    PhotoGallery::factory()->create([
+        'access_code' => 'KNOWN123',
+        'password' => 'secret-password',
+    ]);
+
+    $this->from(route('public.select'))
+        ->post(route('public.authenticate-select'), [
+            'access_code' => $accessCode,
+            'password' => 'wrong-password',
+        ])->assertRedirect(route('public.select'))
+        ->assertSessionHasErrors(['password' => 'Code ou mot de passe incorrect. Vérifiez les deux, puis réessayez.'])
+        ->assertSessionDoesntHaveErrors('access_code')
+        ->assertSessionHasInput('access_code', $accessCode)
+        ->assertSessionMissingInput('password');
+})->with([
+    'unknown code' => 'UNKNOWN1',
+    'known code, wrong password' => 'KNOWN123',
+]);
+
 test('gallery selection accepts lowercase access code and authenticates', function () {
     $gallery = PhotoGallery::factory()->create([
         'access_code' => 'SELECT12',

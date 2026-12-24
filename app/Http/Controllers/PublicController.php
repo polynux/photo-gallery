@@ -42,7 +42,12 @@ class PublicController extends Controller
 
         $photoGallery = PhotoGallery::query()->where('access_code', Str::upper($accessCode))->firstOrFail();
 
-        return $this->attemptGalleryAuthentication($request, $photoGallery, $validated['password'], $accessCode);
+        return $this->attemptGalleryAuthentication(
+            $request,
+            $photoGallery,
+            $validated['password'],
+            'Mot de passe incorrect. Vérifiez les majuscules, puis réessayez.',
+        );
     }
 
     public function authenticateSelect(Request $request): RedirectResponse
@@ -52,17 +57,21 @@ class PublicController extends Controller
         ]);
 
         $validated = $request->validate([
-            'access_code' => ['required', 'string', 'exists:photo_galleries,access_code'],
+            'access_code' => ['required', 'string'],
             'password' => ['required', 'string', 'max:255'],
         ], [
             'access_code.required' => 'Le code d\'accès est obligatoire',
-            'access_code.exists' => 'Code d\'accès inconnu',
             'password.required' => 'Le mot de passe est obligatoire',
         ]);
 
-        $photoGallery = PhotoGallery::query()->where('access_code', $validated['access_code'])->firstOrFail();
+        $photoGallery = PhotoGallery::query()->where('access_code', $validated['access_code'])->first();
 
-        return $this->attemptGalleryAuthentication($request, $photoGallery, $validated['password'], $validated['access_code']);
+        return $this->attemptGalleryAuthentication(
+            $request,
+            $photoGallery,
+            $validated['password'],
+            'Code ou mot de passe incorrect. Vérifiez les deux, puis réessayez.',
+        );
     }
 
     public function gallery(string $accessCode): RedirectResponse|View
@@ -233,15 +242,19 @@ class PublicController extends Controller
         return abort(404, 'Display image not found');
     }
 
+    /**
+     * An unknown gallery and a wrong password must stay indistinguishable:
+     * both get the same refusal message.
+     */
     private function attemptGalleryAuthentication(
         Request $request,
-        PhotoGallery $photoGallery,
+        ?PhotoGallery $photoGallery,
         string $password,
-        string $accessCode,
+        string $refusal,
     ): RedirectResponse {
-        if (! hash_equals($photoGallery->password, $password)) {
+        if (! $photoGallery || ! hash_equals($photoGallery->password, $password)) {
             return back()
-                ->withErrors(['password' => 'Mot de passe incorrect'])
+                ->withErrors(['password' => $refusal])
                 ->onlyInput('access_code');
         }
 
