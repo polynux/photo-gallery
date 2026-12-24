@@ -28,6 +28,15 @@ class ListPhotos extends ListRecords
         return __('admin.photo.page_title_index');
     }
 
+    public function mount(): void
+    {
+        parent::mount();
+
+        foreach (['photo_gallery_id', 'photo_section_id'] as $key) {
+            abort_if(request()->query->has($key) && (int) $this->{$key} < 1, 404);
+        }
+    }
+
     public function table(Table $table): Table
     {
         return $table->modifyQueryUsing(fn (Builder $query): Builder => $query

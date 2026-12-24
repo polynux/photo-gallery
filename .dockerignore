@@ -28,8 +28,7 @@ vendor
 docker-storage
 
 # Laravel runtime & local artifacts
-.env
-.env.*
+**/.env*
 !.env.example
 storage/stats
 storage/app/private/*

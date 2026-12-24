@@ -8,14 +8,10 @@ use App\Models\User;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\Select;
-use Illuminate\Support\Facades\Storage;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
 
 beforeEach(function () {
-    Storage::fake('photo');
-    Storage::fake('thumbnails');
-
     config()->set('gallery.generate_thumbnails', false);
     Filament::setCurrentPanel(Filament::getPanel('admin'));
     $this->actingAs(User::factory()->create(['email' => 'admin@example.com']));
@@ -84,3 +80,35 @@ test('the gallery scope cannot be changed from the browser', function () {
         ->test(ListPhotos::class)
         ->set('photo_gallery_id', (string) $this->otherGallery->id);
 })->throws(CannotUpdateLockedPropertyException::class);
+
+test('the section scope cannot be changed from the browser', function () {
+    $section = PhotoSection::factory()->for($this->gallery)->create();
+
+    Livewire::withQueryParams([
+        'photo_gallery_id' => $this->gallery->id,
+        'photo_section_id' => $section->id,
+    ])
+        ->test(ListPhotos::class)
+        ->set('photo_section_id', null);
+})->throws(CannotUpdateLockedPropertyException::class);
+
+test('photos of another gallery cannot be bulk deleted by forging their keys', function () {
+    Livewire::withQueryParams(['photo_gallery_id' => $this->gallery->id])
+        ->test(ListPhotos::class)
+        ->selectTableRecords($this->otherPhotos->modelKeys())
+        ->callAction(TestAction::make('delete')->table()->bulk());
+
+    expect(Photo::query()->pluck('id')->all())
+        ->toEqualCanonicalizing([...$this->photos->modelKeys(), ...$this->otherPhotos->modelKeys()]);
+});
+
+test('an unusable scope parameter is rejected instead of listing every gallery', function (array $query) {
+    Livewire::withQueryParams($query)
+        ->test(ListPhotos::class)
+        ->assertNotFound();
+})->with([
+    'empty gallery' => [['photo_gallery_id' => '']],
+    'zero gallery' => [['photo_gallery_id' => '0']],
+    'array gallery' => [['photo_gallery_id' => ['5']]],
+    'empty section' => [['photo_section_id' => '']],
+]);

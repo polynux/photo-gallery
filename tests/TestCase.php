@@ -13,8 +13,10 @@ abstract class TestCase extends BaseTestCase
 
         $this->withoutVite();
 
-        foreach (['local', 'private', 'photo', 'thumbnails', 'public'] as $disk) {
-            Storage::fake($disk);
+        foreach (config('filesystems.disks') as $disk => $config) {
+            if ($config['driver'] === 'local') {
+                Storage::fake($disk);
+            }
         }
     }
 }
