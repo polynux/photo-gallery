@@ -35,4 +35,9 @@ return [
         ],
     ],
 
+    'owlee' => [
+        'script_url' => env('OWLEE_SCRIPT_URL', 'https://status.polynux.dev/data.js'),
+        'site_id' => env('OWLEE_SITE_ID'),
+    ],
+
 ];

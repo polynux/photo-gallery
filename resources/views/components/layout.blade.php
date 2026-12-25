@@ -28,6 +28,7 @@
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @production
+        <x-owlee />
         <x-plausible::tracking extensions="outbound-links, file-downloads" />
     @endproduction
 </head>
