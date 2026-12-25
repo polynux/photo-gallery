@@ -33,6 +33,11 @@
     (() => {
         const { name, data } = JSON.parse(document.currentScript.dataset.event);
 
+        // Going back or reloading can replay this page from the browser cache.
+        if (performance.getEntriesByType('navigation')[0]?.type !== 'navigate') {
+            return;
+        }
+
         // The deferred tracker has run by then.
         document.addEventListener('DOMContentLoaded', () => window.owleeEvent?.(name, data));
     })();

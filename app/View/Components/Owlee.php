@@ -30,9 +30,12 @@ class Owlee extends Component
         ]);
     }
 
+    /**
+     * The code comes from the URL or, after a failed login, from the access form.
+     */
     private function galleryId(): ?int
     {
-        $accessCode = $this->request->route('access_code');
+        $accessCode = $this->request->route('access_code') ?? old('access_code');
 
         return $accessCode === null
             ? null

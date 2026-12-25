@@ -96,17 +96,17 @@ test('a successful gallery login is reported once', function () {
         ->and(pageEvent($this->get(route('public.gallery', 'ACCESS12'))))->toBeNull();
 });
 
-test('a failed gallery login reports its reason and never what was typed', function (array $input, string $event) {
-    PhotoGallery::factory()->create(['access_code' => 'ACCESS12', 'password' => 'secret-password']);
+test('a failed gallery login reports its reason and never what was typed', function (array $input, string $event, bool $knownGallery) {
+    $gallery = PhotoGallery::factory()->create(['access_code' => 'ACCESS12', 'password' => 'secret-password']);
 
     $response = $this->from(route('public.select'))
         ->followingRedirects()
         ->post(route('public.authenticate-select'), $input);
 
-    expect(pageEvent($response))->toBe(['name' => $event, 'data' => ['gallery' => null]]);
+    expect(pageEvent($response))->toBe(['name' => $event, 'data' => ['gallery' => $knownGallery ? $gallery->id : null]]);
 })->with([
-    'unknown code' => [['access_code' => 'UNKNOWN1', 'password' => 'typed-password'], 'login_wrong_code'],
-    'wrong password' => [['access_code' => 'ACCESS12', 'password' => 'typed-password'], 'login_wrong_password'],
+    'unknown code' => [['access_code' => 'UNKNOWN1', 'password' => 'typed-password'], 'login_wrong_code', false],
+    'wrong password' => [['access_code' => 'ACCESS12', 'password' => 'typed-password'], 'login_wrong_password', true],
 ]);
 
 test('a wrong password on a gallery link reports the gallery', function () {
@@ -138,5 +138,8 @@ test('contact links and gallery downloads are tagged with their event', function
     $this->withSession(['authenticated_gallery_' . $gallery->id => true])
         ->get(route('public.gallery', $gallery->access_code))
         ->assertSuccessful()
-        ->assertSeeInOrder(['data-owlee-event="download_all"', 'data-owlee-event="download_selection"'], escape: false);
+        ->assertSeeInOrder([
+            'data-owlee-event="download_all" data-owlee-data="' . e(json_encode(['gallery' => $gallery->id])) . '"',
+            'data-owlee-event="download_selection" data-owlee-data="' . e(json_encode(['gallery' => $gallery->id])) . '"',
+        ], escape: false);
 });
