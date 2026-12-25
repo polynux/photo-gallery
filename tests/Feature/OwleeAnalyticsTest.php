@@ -1,6 +1,8 @@
 <?php
 
 use App\Models\PhotoGallery;
+use App\Models\User;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Testing\TestResponse;
 
 const OWLEE_TAG = '<script defer src="https://status.polynux.dev/data.js" data-site="pub_test"></script>';
@@ -12,6 +14,9 @@ beforeEach(function () {
     // Migrate first: the lazy migration would ask for confirmation in production.
     PhotoGallery::query()->count();
     app()->detectEnvironment(fn (): string => 'production');
+
+    // Only skipped by itself in the testing environment.
+    $this->withoutMiddleware(PreventRequestForgery::class);
 });
 
 test('public pages load the owlee tracker in production', function (string $route) {
@@ -68,3 +73,70 @@ test('a referrer holding an access code is masked', function (string $route) {
         'referrer' => route('public.select'),
     ]);
 })->with(['home', 'public.select']);
+
+/**
+ * @return array{name: string, data: array<string, ?int>}|null
+ */
+function pageEvent(TestResponse $response): ?array
+{
+    $response->assertSuccessful();
+
+    return preg_match('/data-event="([^"]+)"/', $response->getContent(), $matches) === 1
+        ? json_decode(html_entity_decode($matches[1]), associative: true)
+        : null;
+}
+
+test('a successful gallery login is reported once', function () {
+    $gallery = PhotoGallery::factory()->create(['access_code' => 'ACCESS12', 'password' => 'secret-password']);
+
+    $response = $this->followingRedirects()
+        ->post(route('public.authenticate-select'), ['access_code' => 'ACCESS12', 'password' => 'secret-password']);
+
+    expect(pageEvent($response))->toBe(['name' => 'gallery_opened', 'data' => ['gallery' => $gallery->id]])
+        ->and(pageEvent($this->get(route('public.gallery', 'ACCESS12'))))->toBeNull();
+});
+
+test('a failed gallery login reports its reason and never what was typed', function (array $input, string $event) {
+    PhotoGallery::factory()->create(['access_code' => 'ACCESS12', 'password' => 'secret-password']);
+
+    $response = $this->from(route('public.select'))
+        ->followingRedirects()
+        ->post(route('public.authenticate-select'), $input);
+
+    expect(pageEvent($response))->toBe(['name' => $event, 'data' => ['gallery' => null]]);
+})->with([
+    'unknown code' => [['access_code' => 'UNKNOWN1', 'password' => 'typed-password'], 'login_wrong_code'],
+    'wrong password' => [['access_code' => 'ACCESS12', 'password' => 'typed-password'], 'login_wrong_password'],
+]);
+
+test('a wrong password on a gallery link reports the gallery', function () {
+    $gallery = PhotoGallery::factory()->create(['access_code' => 'ACCESS12', 'password' => 'secret-password']);
+
+    $response = $this->from(route('public.show', 'ACCESS12'))
+        ->followingRedirects()
+        ->post(route('public.authenticate', 'ACCESS12'), ['password' => 'typed-password']);
+
+    expect(pageEvent($response))->toBe(['name' => 'login_wrong_password', 'data' => ['gallery' => $gallery->id]]);
+});
+
+test('logged-in admins are not tracked', function () {
+    $gallery = PhotoGallery::factory()->create();
+    $this->actingAs(User::factory()->create());
+
+    foreach ([route('home'), route('public.select'), route('public.gallery', $gallery->access_code)] as $url) {
+        $this->get($url)->assertSuccessful()->assertDontSee('data-site')->assertDontSee('data-pageview');
+    }
+});
+
+test('contact links and gallery downloads are tagged with their event', function () {
+    $gallery = PhotoGallery::factory()->create();
+
+    $this->get(route('home'))->assertSuccessful()->assertSeeInOrder([
+        'contact_email', 'contact_phone', 'contact_facebook', 'contact_instagram',
+    ]);
+
+    $this->withSession(['authenticated_gallery_' . $gallery->id => true])
+        ->get(route('public.gallery', $gallery->access_code))
+        ->assertSuccessful()
+        ->assertSeeInOrder(['data-owlee-event="download_all"', 'data-owlee-event="download_selection"'], escape: false);
+});

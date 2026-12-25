@@ -1,0 +1,1 @@
+function e(e,t={}){e&&window.owleeEvent?.(e.dataset.owleeEvent,{...JSON.parse(e.dataset.owleeData??`{}`),...t})}document.addEventListener(`click`,({target:t})=>{e(t.closest(`a[data-owlee-event]`))}),document.addEventListener(`submit`,({target:t})=>{e(t.closest(`form[data-owlee-event]`),{photos:new FormData(t).getAll(`photo_ids[]`).length})});

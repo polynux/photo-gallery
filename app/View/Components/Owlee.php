@@ -12,14 +12,31 @@ class Owlee extends Component
 {
     public function __construct(private Request $request) {}
 
+    /**
+     * Logged-in users are admins previewing the site, not visitors.
+     */
     public function shouldRender(): bool
     {
-        return filled(config('services.owlee.site_id'));
+        return filled(config('services.owlee.site_id')) && ! auth()->check();
     }
 
     public function render(): View
     {
-        return view('components.owlee', ['pageview' => $this->maskedPageview()]);
+        $galleryId = $this->galleryId();
+
+        return view('components.owlee', [
+            'pageview' => $this->maskedPageview($galleryId),
+            'event' => $this->pageEvent($galleryId),
+        ]);
+    }
+
+    private function galleryId(): ?int
+    {
+        $accessCode = $this->request->route('access_code');
+
+        return $accessCode === null
+            ? null
+            : PhotoGallery::query()->where('access_code', Str::upper($accessCode))->value('id');
     }
 
     /**
@@ -29,7 +46,7 @@ class Owlee extends Component
      *
      * @return array{site: string, url: string, title: ?string, referrer: ?string}|null
      */
-    private function maskedPageview(): ?array
+    private function maskedPageview(?int $galleryId): ?array
     {
         $accessCode = $this->request->route('access_code');
         $referrer = $this->request->headers->get('referer');
@@ -39,10 +56,6 @@ class Owlee extends Component
             return null;
         }
 
-        $galleryId = $accessCode === null
-            ? null
-            : PhotoGallery::query()->where('access_code', Str::upper($accessCode))->value('id');
-
         return [
             'site' => config('services.owlee.site_id'),
             'url' => $accessCode === null
@@ -51,5 +64,24 @@ class Owlee extends Component
             'title' => $accessCode === null ? null : 'Galerie #' . $galleryId,
             'referrer' => $referrerHasCode ? route('public.select') : $referrer,
         ];
+    }
+
+    /**
+     * The outcome of a gallery login, sent by the page it leads to.
+     *
+     * @return array{name: string, data: array<string, ?int>}|null
+     */
+    private function pageEvent(?int $galleryId): ?array
+    {
+        $errors = session('errors');
+
+        $name = match (true) {
+            (bool) session('gallery_opened') => 'gallery_opened',
+            (bool) $errors?->has('access_code') => 'login_wrong_code',
+            (bool) $errors?->has('password') => 'login_wrong_password',
+            default => null,
+        };
+
+        return $name === null ? null : ['name' => $name, 'data' => ['gallery' => $galleryId]];
     }
 }

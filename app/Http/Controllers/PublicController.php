@@ -248,7 +248,7 @@ class PublicController extends Controller
         $request->session()->regenerate();
         $request->session()->put($this->gallerySessionKey($photoGallery), true);
 
-        return redirect()->route('public.gallery', $photoGallery->access_code);
+        return redirect()->route('public.gallery', $photoGallery->access_code)->with('gallery_opened', true);
     }
 
     /**

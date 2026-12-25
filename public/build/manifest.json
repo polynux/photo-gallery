@@ -1,6 +1,6 @@
 {
   "resources/css/app.css": {
-    "file": "assets/app-BaZn9LsU.css",
+    "file": "assets/app-CjAW-4g7.css",
     "name": "app",
     "names": [
       "app.css"
@@ -9,7 +9,7 @@
     "isEntry": true
   },
   "resources/css/filament/admin/theme.css": {
-    "file": "assets/theme-KSIyTegt.css",
+    "file": "assets/theme-BvXt4R3f.css",
     "name": "theme",
     "names": [
       "theme.css"
@@ -22,7 +22,7 @@
     "src": "resources/images/hero-image.webp"
   },
   "resources/js/app.js": {
-    "file": "assets/app-BvRk9kiK.js",
+    "file": "assets/app-DAW7510Q.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true

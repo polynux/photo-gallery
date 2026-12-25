@@ -6,21 +6,35 @@
         const { endpoint, pageview } = document.currentScript.dataset;
         const page = JSON.parse(pageview);
 
-        fetch(new URL('/api/receive', endpoint), {
+        const send = (type, extra = {}) => fetch(new URL('/api/receive', endpoint), {
             method: 'POST',
             keepalive: true,
             credentials: 'omit',
             referrerPolicy: 'origin',
             headers: { 'content-type': 'application/json' },
             body: JSON.stringify({
-                type: 'pageview',
+                type,
                 ...page,
                 title: page.title ?? document.title,
                 hostname: location.hostname,
                 screen: `${window.screen.width}x${window.screen.height}`,
                 language: navigator.language,
+                ...extra,
             }),
         }).catch(() => {});
+
+        send('pageview');
+        window.owleeEvent = (name, data) => send(name, { data });
+    })();
+</script>
+@endif
+@if ($event !== null)
+<script data-event="{{ json_encode($event) }}">
+    (() => {
+        const { name, data } = JSON.parse(document.currentScript.dataset.event);
+
+        // The deferred tracker has run by then.
+        document.addEventListener('DOMContentLoaded', () => window.owleeEvent?.(name, data));
     })();
 </script>
 @endif

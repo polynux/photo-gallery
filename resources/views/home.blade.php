@@ -115,7 +115,7 @@
                             </div>
                             <div>
                                 <h3 class="font-semibold text-gray-900 mb-1">Email</h3>
-                                <a href="mailto:contact@pinatonphotos.fr" class="text-gray-600 hover:text-gray-900 transition-colors">contact@pinatonphotos.fr</a>
+                                <a href="mailto:contact@pinatonphotos.fr" data-owlee-event="contact_email" data-owlee-data='{"placement":"contact_details"}' class="text-gray-600 hover:text-gray-900 transition-colors">contact@pinatonphotos.fr</a>
                             </div>
                         </div>
 
@@ -127,7 +127,7 @@
                             </div>
                             <div>
                                 <h3 class="font-semibold text-gray-900 mb-1">Téléphone</h3>
-                                <a href="tel:+33644751975" class="text-gray-600 hover:text-gray-900 transition-colors">+33 6 44 75 19 75</a>
+                                <a href="tel:+33644751975" data-owlee-event="contact_phone" data-owlee-data='{"placement":"contact_details"}' class="text-gray-600 hover:text-gray-900 transition-colors">+33 6 44 75 19 75</a>
                             </div>
                         </div>
 
@@ -139,7 +139,7 @@
                             </div>
                             <div>
                                 <h3 class="font-semibold text-gray-900 mb-1">Facebook</h3>
-                                <a href="https://www.facebook.com/people/Pinaton-Photographie/61575871906908/" target="_blank" class="text-gray-600 hover:text-gray-900 transition-colors">Pinaton Photographie</a>
+                                <a href="https://www.facebook.com/people/Pinaton-Photographie/61575871906908/" data-owlee-event="contact_facebook" data-owlee-data='{"placement":"contact_details"}' target="_blank" class="text-gray-600 hover:text-gray-900 transition-colors">Pinaton Photographie</a>
                             </div>
                         </div>
                     </div>
@@ -153,15 +153,15 @@
                         </p>
 
                         <div class="space-y-4">
-                            <a href="mailto:contact@pinatonphotos.fr"
+                            <a href="mailto:contact@pinatonphotos.fr" data-owlee-event="contact_email" data-owlee-data='{"placement":"contact_buttons"}'
                                class="flex items-center justify-center w-full py-4 bg-gray-900 text-white rounded-lg font-medium transition-all hover:bg-gray-800 hover:shadow-lg">
                                 Envoyer un email
                             </a>
-                            <a href="tel:+33644751975"
+                            <a href="tel:+33644751975" data-owlee-event="contact_phone" data-owlee-data='{"placement":"contact_buttons"}'
                                class="flex items-center justify-center w-full py-4 border-2 border-gray-200 text-gray-900 rounded-lg font-medium transition-all hover:border-gray-900">
                                 Appeler maintenant
                             </a>
-                            <a href="https://www.facebook.com/people/Pinaton-Photographie/61575871906908/"
+                            <a href="https://www.facebook.com/people/Pinaton-Photographie/61575871906908/" data-owlee-event="contact_facebook" data-owlee-data='{"placement":"contact_buttons"}'
                                target="_blank"
                                rel="noopener noreferrer"
                                class="flex items-center justify-center w-full py-4 border-2 border-gray-200 text-gray-900 rounded-lg font-medium transition-all hover:border-gray-900">

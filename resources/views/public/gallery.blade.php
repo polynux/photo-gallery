@@ -176,6 +176,7 @@
 
                 <div class="flex flex-wrap justify-center gap-4">
                     <a href="{{ route('public.download', $photoGallery->access_code) }}"
+                       data-owlee-event="download_all" data-owlee-data="{{ json_encode(['gallery' => $photoGallery->id]) }}"
                        class="inline-flex items-center px-6 py-3 bg-gray-900 text-white rounded-full font-medium transition-all hover:shadow-lg hover:scale-105">
                         <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3"/>
@@ -214,6 +215,7 @@
                         Tout désélectionner
                     </button>
                     <form id="selection-download-form"
+                        data-owlee-event="download_selection" data-owlee-data="{{ json_encode(['gallery' => $photoGallery->id]) }}"
                         class="col-span-2 w-full sm:col-auto sm:w-auto"
                         action="{{ route('public.download-selection', $photoGallery->access_code) }}"
                         method="POST">
