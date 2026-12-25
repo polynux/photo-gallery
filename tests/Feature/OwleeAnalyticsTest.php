@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\PhotoGallery;
+use Illuminate\Testing\TestResponse;
 
 const OWLEE_TAG = '<script defer src="https://status.polynux.dev/data.js" data-site="pub_test"></script>';
 
@@ -29,24 +30,41 @@ test('the tracker is not loaded outside production', function (string $route) {
     $this->get(route($route))->assertSuccessful()->assertDontSee('data-site');
 })->with(['home', 'public.select']);
 
-test('pages with an access code in their url never load the tracker', function (string $route) {
+/**
+ * @return array<string, ?string>
+ */
+function maskedPageview(TestResponse $response): array
+{
+    $response->assertSuccessful()->assertDontSee('data-site');
+    preg_match('/data-pageview="([^"]+)"/', $response->getContent(), $matches);
+
+    return json_decode(html_entity_decode($matches[1]), associative: true);
+}
+
+test('gallery pages report the gallery id instead of its access code and name', function (string $route) {
     $gallery = PhotoGallery::factory()->create(['access_code' => 'ACCESS12']);
 
     if ($route === 'public.gallery') {
         $this->withSession(['authenticated_gallery_' . $gallery->id => true]);
     }
 
-    $this->get(route($route, $gallery->access_code))->assertSuccessful()->assertDontSee('data-site');
+    $response = $this->get(route($route, 'access12'), ['referer' => url('/gallery/ACCESS12')]);
+
+    expect(maskedPageview($response))->toBe([
+        'site' => 'pub_test',
+        'url' => route($route, $gallery->id),
+        'title' => 'Galerie #' . $gallery->id,
+        'referrer' => route('public.select'),
+    ]);
 })->with(['public.show', 'public.gallery']);
 
-test('the tracker is not loaded when the referrer holds an access code', function (string $route) {
-    $this->get(route($route), ['referer' => url('/gallery/ACCESS12/photos')])
-        ->assertSuccessful()
-        ->assertDontSee('data-site');
+test('a referrer holding an access code is masked', function (string $route) {
+    $response = $this->get(route($route), ['referer' => url('/gallery/ACCESS12/photos')]);
+
+    expect(maskedPageview($response))->toBe([
+        'site' => 'pub_test',
+        'url' => route($route),
+        'title' => null,
+        'referrer' => route('public.select'),
+    ]);
 })->with(['home', 'public.select']);
-
-test('the tracker comes before plausible so an unreachable plausible cannot delay it', function () {
-    config()->set('plausible.tracking_domain', 'plausible.test');
-
-    $this->get(route('home'))->assertSeeInOrder(['data-site="pub_test"', 'data-domain="plausible.test"'], escape: false);
-});

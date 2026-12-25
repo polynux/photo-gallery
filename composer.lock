@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "a11f8f6da7fb08980d68cd53bdd12a27",
+    "content-hash": "56dbb3ee24a136f1726c707b7bfad488",
     "packages": [
         {
             "name": "anourvalar/eloquent-serialize",
@@ -11568,76 +11568,6 @@
                 }
             ],
             "time": "2026-08-31T07:00:09+00:00"
-        },
-        {
-            "name": "vincentbean/laravel-plausible",
-            "version": "2.4.0",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/VincentBean/laravel-plausible.git",
-                "reference": "4a129cf12019f130392d827ed3a21fe34e498bbd"
-            },
-            "dist": {
-                "type": "zip",
-                "url": "https://api.github.com/repos/VincentBean/laravel-plausible/zipball/4a129cf12019f130392d827ed3a21fe34e498bbd",
-                "reference": "4a129cf12019f130392d827ed3a21fe34e498bbd",
-                "shasum": ""
-            },
-            "require": {
-                "guzzlehttp/guzzle": "^7.4",
-                "illuminate/contracts": "^12.0|^13.0",
-                "php": "^8.3"
-            },
-            "require-dev": {
-                "larastan/larastan": "^3.0",
-                "laravel/pint": "^1.7",
-                "orchestra/testbench": "^11.0",
-                "pestphp/pest-plugin-laravel": "^4.0",
-                "phpstan/phpstan-mockery": "^2.0",
-                "phpunit/phpunit": "^12.0"
-            },
-            "type": "library",
-            "extra": {
-                "laravel": {
-                    "providers": [
-                        "VincentBean\\Plausible\\LaravelPlausibleServiceProvider"
-                    ]
-                }
-            },
-            "autoload": {
-                "psr-4": {
-                    "VincentBean\\Plausible\\": "src"
-                }
-            },
-            "notification-url": "https://packagist.org/downloads/",
-            "license": [
-                "MIT"
-            ],
-            "authors": [
-                {
-                    "name": "Vincent Bean",
-                    "email": "info@vincentbean.com",
-                    "role": "Developer"
-                }
-            ],
-            "description": "Laravel Plausible",
-            "homepage": "https://github.com/vincentbean/laravel-plausible",
-            "keywords": [
-                "VincentBean",
-                "laravel",
-                "laravel-plausible"
-            ],
-            "support": {
-                "issues": "https://github.com/VincentBean/laravel-plausible/issues",
-                "source": "https://github.com/VincentBean/laravel-plausible/tree/2.4.0"
-            },
-            "funding": [
-                {
-                    "url": "https://github.com/VincentBean",
-                    "type": "github"
-                }
-            ],
-            "time": "2026-03-18T18:53:55+00:00"
         },
         {
             "name": "vlucas/phpdotenv",
