@@ -10,6 +10,7 @@
             method: 'POST',
             keepalive: true,
             credentials: 'omit',
+            referrerPolicy: 'origin',
             headers: { 'content-type': 'application/json' },
             body: JSON.stringify({
                 type: 'pageview',
